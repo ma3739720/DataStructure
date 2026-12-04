@@ -4,9 +4,73 @@
 // "=============== title ===============" ('=' for the big sections, '-' for the small ones,
 // as drawn in the Program Interface page)
 // Two "\n" first = a blank line before every section, so the screen is easy to read.
-void UI::header(std::ostream& out, const std::string& title, char fill)
+void UI::header(std::ostream& out, const char* title, char fill)
 {
-    out << "\n\n" << std::string(14, fill) << " " << title << " " << std::string(14, fill) << "\n";   // blank line(s) before each section
+    out << "\n\n";                                   // blank line(s) before each section
+    for (int i = 0; i < 14; i++) out << fill;
+    out << " " << title << " ";
+    for (int i = 0; i < 14; i++) out << fill;
+    out << "\n";
+}
+
+// ---------------- input (Phase 2) ----------------
+
+// Reads one whole line (a file name may contain spaces) and removes what is left of the line
+// of the previous input. Returns false when there is nothing more to read (end of input).
+static bool readLine(char* buffer, int size)
+{
+    while (true)
+    {
+        if (!std::cin.getline(buffer, size)) return false;
+        if (buffer[0] != '\0') return true;          // an empty line is skipped: ask again
+    }
+}
+
+// "Select the program mode". Asks again until the answer is 1 (interactive) or 2 (silent).
+// If there is no input at all (end of input), the silent mode is used, so the program never loops forever.
+InterfaceMode UI::readMode()
+{
+    while (true)
+    {
+        char line[64];
+        std::cout << "Select the program mode:\n"
+                  << "  1 - Interactive (see every timestep, press a key to continue)\n"
+                  << "  2 - Silent (only the output file is produced)\n"
+                  << "Your choice: ";
+        if (!readLine(line, 64)) return SILENT_MODE;
+        if (line[0] == '1' && line[1] == '\0') return INTERACTIVE_MODE;
+        if (line[0] == '2' && line[1] == '\0') return SILENT_MODE;
+        std::cout << "Please type 1 or 2.\n";
+    }
+}
+
+bool UI::readInputFileName(char* name, int size)
+{
+    std::cout << "Enter the input file name: ";
+    return readLine(name, size);
+}
+
+bool UI::readOutputFileName(char* name, int size)
+{
+    std::cout << "Enter the output file name: ";
+    return readLine(name, size);
+}
+
+// ---------------- messages ----------------
+// In silent mode the program prints only these two lines (no details of the simulation).
+void UI::printSilentStart()
+{
+    std::cout << "Simulation Starts in silent mode ...\n";
+}
+
+void UI::printSilentEnd()
+{
+    std::cout << "Simulation ends, Output file created\n";
+}
+
+void UI::printMessage(const char* text)
+{
+    std::cout << text << "\n";
 }
 
 // ---------------- output ----------------

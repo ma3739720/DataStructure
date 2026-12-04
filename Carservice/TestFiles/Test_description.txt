@@ -1,0 +1,106 @@
+TEST DESCRIPTION - Car Service Center (Phase 2)
+===============================================
+
+The 6 sample input files are in this folder: input1.txt ... input6.txt.
+For every input file there is its output file: output1.txt ... output6.txt.
+
+How to run one file (silent mode, as used to make the outputs):
+    Carservice.exe
+    -> mode:         2
+    -> input file:   TestFiles\input1.txt
+    -> output file:  TestFiles\output1.txt
+Mode 1 (interactive) gives the same output file and also shows every timestep on the screen.
+
+Input file format:
+    line 1:  N_DU N_MU N_EU N_WU      number of diagnosis, mechanical, electrical and wash bays
+    line 2:  WB_Cap                   how many cars a wash bay holds
+    line 3:  Pcancel Presc            cancellation and rescheduling probabilities (0 - 100)
+    line 4:  M                        number of cars
+    then M lines:  VT CID PT DD       arrival time, car ID, appointment time, diagnosis duration
+The files are sorted by VT. The services of the cars are NOT in the file: the diagnosis unit
+gives every car a random list of services, so two runs of the same file give slightly different
+waiting times (the number of cars and the end of the simulation are always the same).
+
+Car types in the files (VT = arrival time, PT = appointment time):
+    early    VT < PT   (waits in ERLY)
+    late     VT > PT   (waits in LATE)
+    on time  VT = PT   (goes straight to REDY)
+
+-------------------------------------------------------------------------------------------
+FILE      CARS   BAYS (DU MU EU WU, cap)   Pcancel Presc   SCENARIO
+-------------------------------------------------------------------------------------------
+input1    100    3 3 3 2, cap 3              5       5      BASIC / NORMAL DAY
+                 A balanced mix: about 30% early, 30% late and 40% on-time cars, arrivals
+                 spread over 150 timesteps, plenty of bays. Few cancellations and few
+                 reschedules. Checks the normal flow IDLE -> ERLY/LATE/REDY -> DIAG -> WAIT ->
+                 SERV -> FNSH, the ERLY and LATE rules and the output file format.
+
+input2    150    2 2 2 1, cap 2             10      10      FEW BAYS
+                 Fewer bays than input1 for more cars, so cars wait longer in REDY and in the
+                 WAIT lists. Checks FCFS in the WAIT lists, the free bay lists and the wash
+                 bay with a small capacity.
+
+input3    200    3 3 3 2, cap 3             25      60      CANCELLATION AND RESCHEDULING
+                 THE FILE DESIGNED TO SHOW CANCELLATION AND RESCHEDULING. Pcancel = 25 and
+                 Presc = 60, with 55% early and 30% late cars. The early cars have appointments
+                 up to 45 timesteps away, so they stay in ERLY long enough to be rescheduled
+                 (new PT and VT, back to IDLE, still sorted by VT: compare the PT and VT of a
+                 car in output3.txt with its line in input3.txt). Late cars are cancelled while
+                 they wait in LATE, and some cars cancel right after diagnosis (CNCL, finish
+                 time = cancel time, State C). Look at the C lines of output3.txt and at the
+                 cancellation rate in its statistics.
+
+input4    250    1 1 1 1, cap 2              5       5      HEAVY LOAD / ONE BAY OF EACH UNIT
+                 Only one bay per unit and arrivals packed into 120 timesteps. A long REDY
+                 queue and long WAIT lists: tests that nothing is lost or stuck under pressure,
+                 the highest waiting times and bay utilization.
+
+input5    300    4 4 4 3, cap 4             15       0      BURST OF ARRIVALS, NO RESCHEDULING
+                 All 300 cars arrive in the first 10 timesteps. Presc = 0, so no car is
+                 rescheduled. Tests IDLE with many cars at the same VT (only the first 15 are
+                 shown on the screen), the LATE rule (a late car waits for 3 on-time cars,
+                 at most 2 late cars move per timestep) and cancellation without rescheduling.
+
+input6    350    5 5 5 3, cap 5             20      20      LARGE MIXED SCENARIO  (TESTS THE MOST SCENARIOS)
+                 THE FILE THAT TESTS THE MOST SCENARIOS. The biggest file: 350 cars over 400
+                 timesteps, 45% early cars (with appointments up to 40 timesteps away), 30% late
+                 and 25% on-time cars, Pcancel = 20 and Presc = 20, more bays. It has
+                 early, late and on-time cars together with cancellations, rescheduling,
+                 strict and flexible sequences and long waits.
+-------------------------------------------------------------------------------------------
+
+-------------------------------------------------------------------------------------------
+BONUS FILE (extra, not one of the 6 files above): input_bonus.txt / output_bonus.txt
+-------------------------------------------------------------------------------------------
+150 cars, bays 3 3 3 2 (cap 3), Pcancel 10, Presc 15. About 20% of the cars have a bonus type.
+A car line may end with a type (the four numbers VT CID PT DD are always there):
+    VT CID PT DD V level    VIP car, level 1 to 3 (3 = highest priority). It skips ERLY and LATE,
+                            goes to its own priority lists and is served before the normal cars.
+    VT CID PT DD C          COMBO car: one combined service that needs a mechanical bay AND an
+                            electrical bay at the same timestep. It has no list of services.
+    VT CID PT DD R km       remote car, km away from the center. VT = PT is forced. It waits in
+                            RMOT until a rescue van is free, the van drives there and back
+                            (2 vans: 10 and 20 km per timestep), then the car is a normal ready car.
+    VT CID PT DD N          normal car (the N can be left out, like in the 6 files above).
+A file with no bonus cars is read and written exactly as before.
+In the output file of a file WITH bonus cars, every car line has one more column, Type
+(N, V1, V2, V3, C or R), and a "Bonus Statistics" block is added after the normal statistics:
+how many cars of each kind and their average waiting time. In output_bonus.txt the VIP cars
+wait much less than the normal cars, which shows the priority working.
+The bonus lists are shown on the screen in interactive mode.
+
+What every output file must show (and was checked for all 6 files):
+    - exactly one line per car (M lines), sorted in DESCENDING order of the finish timestep FT;
+    - State F = finished, C = cancelled;  FT = VT + TW + TS on every line
+      (for a rescheduled car, VT is its NEW arrival time);
+    - the statistics block after the car lines;
+    - the simulation always ends: every car is finished or cancelled.
+
+Other things that were tested with the program itself:
+    - the input file does not exist, has a wrong header, a probability above 100, or fewer car
+      lines than M -> the program prints the reason and still creates the output file, with
+      the reason inside;
+    - a file with 0 cars -> an output file with only the header and the statistics;
+    - a wrong mode answer (anything but 1 or 2) -> the program asks again;
+    - silent mode prints only "Simulation Starts in silent mode ..." and
+      "Simulation ends, Output file created".

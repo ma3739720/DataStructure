@@ -31,6 +31,7 @@
 #include "WAIT_EU.h"
 #include "WAIT_WU.h"
 #include "UI.h"
+#include "Statistics.h"
 
 class Center
 {
@@ -145,8 +146,18 @@ public:
     int getCancelledCount() { return Cancelled_cars.GetCount(); }
     void configure(int nDU, int nMU, int nEU, int nWU, int washCap, int pcancel, int presc);
     void loadCar(int cid, int pt, int vt, int dd);
+    // BONUS version used by the input reader when the car line has a type:
+    //   vipLevel 1..3 = VIP car, combo = true = COMBO car, distanceKM > 0 = remote car (only one applies)
+    void loadCar(int cid, int pt, int vt, int dd, int vipLevel, bool combo, int distanceKM);
     void run(bool interactive);
     bool allDone();
     void generateServices(Car* c);
     void step_RescheduleEarly();
+
+    // ---- for the output file (Member 4) ----
+    // Puts every finished and cancelled car in 'out', with the finish timestep as the priority,
+    // so that dequeuing gives the cars in DESCENDING order of FT. The stacks are not changed.
+    void collectResults(priQueue<Car*>& out);
+    // Fills the numbers of the statistics block of the output file (see Statistics.h).
+    void computeStatistics(Statistics& s);
 };

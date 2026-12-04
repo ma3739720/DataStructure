@@ -13,7 +13,6 @@
 
 // ============================================================
 #include <iostream>
-#include <string>
 #include <conio.h>      // _getch(): waits for a key press (Windows)
 #include "QueueLinked.h"
 #include "PriQueue.h"
@@ -28,13 +27,29 @@
 #include "WAIT_EU.h"
 #include "WAIT_WU.h"
 
+// The two modes of the program (the user chooses one when the program starts)
+enum InterfaceMode { INTERACTIVE_MODE = 1, SILENT_MODE = 2 };
+
 class UI
 {
     // Prints one title line such as "=========== IDLE Cars [CarID, VT, PT] ===========".
     // fill is '=' for the big sections and '-' for the small ones (as drawn in the doc).
-    static void header(std::ostream& out, const std::string& title, char fill);
+    static void header(std::ostream& out, const char* title, char fill);
 
 public:
+    // ---- reading from the user (Phase 2) ----
+    // The UI only ASKS for the mode and for the file names. It does NOT open or read the files:
+    // that is the job of InputReader and OutputWriter.
+    InterfaceMode readMode();                                   // asks until the user types 1 or 2
+    bool readInputFileName(char* name, int size);               // false if there is no more input
+    bool readOutputFileName(char* name, int size);              // false if there is no more input
+
+    // ---- messages of the silent mode and errors ----
+    void printSilentStart();                                    // "Simulation Starts in silent mode ..."
+    void printSilentEnd();                                      // "Simulation ends, Output file created"
+    void printMessage(const char* text);                        // any other single line
+
+
     // ---- printing: step 2.11 of the simulation ----
     // Prints the whole screen of one timestep (all the lists of the document).
     void printAll(int timestep,

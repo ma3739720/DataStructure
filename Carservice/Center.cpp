@@ -120,6 +120,18 @@ void Center::loadCar(int cid, int pt, int vt, int dd)
     totalCars++;
 }
 
+// BONUS: a car line with a type. A remote car, a combo car or a VIP car is marked here, then it
+// starts in IDLE like every other car (step_IdleToLists sends it to its own list when its VT comes).
+void Center::loadCar(int cid, int pt, int vt, int dd, int vipLevel, bool combo, int distanceKM)
+{
+    Car* c = new Car(cid, pt, vt, dd);
+    if (distanceKM > 0)       { c->setDistance(distanceKM);  numRemote++; }
+    else if (combo)           { c->setCombo(true);           numCombo++; }
+    else if (vipLevel > 0)    { c->setVIPLevel(vipLevel);    numVIP++; }
+    IDLE_cars.InsertCar(c);
+    totalCars++;
+}
+
 // The diagnosis unit gives the car a RANDOM set of services and decides SS or FS.
 // Called once, when the diagnosis of the car ends.
 void Center::generateServices(Car* c)
@@ -502,7 +514,7 @@ void Center::startService(Car* c, Bay* b, int dur)
 // The car's service of that type is removed from its list and lasts its own duration.
 void Center::step_WaitToServ()
 {
-    Car* c; int pri; int dur;
+    Car* c = nullptr; int pri; int dur;
 
     // Mechanical bays: every free MB takes the first waiting car (VIP list first, then FCFS)
     while (!Free_MU_List.isEmpty() && (!VIP_WaitMU.isEmpty() || !WaitMU.isEmpty()))
@@ -657,7 +669,7 @@ void Center::run(bool interactive)
 
     if (totalCars == 0)
     {
-        std::cout << "No cars to simulate.\n";
+        if (interactive) std::cout << "No cars to simulate.\n";   // the silent mode prints nothing else
         return;
     }
 
@@ -711,17 +723,99 @@ void Center::run(bool interactive)
             << ", SERV " << InServ_cars.GetCount() << "\n";
     }
 
-    // Member 3: computeStatistics() goes here.   Member 4: the output file is written here.
+    // The statistics and the output file are NOT done here: the caller (main) calls
+    // computeStatistics(), collectResults() and OutputWriter after run() returns.
 
-    cout << "\n===== Simulation finished =====\n"
-        << "Timesteps : " << timestep << "\n"
-        << "Cars      : " << totalCars << "\n"
-        << "FNSH      : " << fnsh << "\n"
-        << "CNCL      : " << cncl << "\n"
-        << "FNSH + CNCL == cars generated ? "
-        << (fnsh + cncl == totalCars ? "YES" : "NO") << "\n";
-    cout << "Bonus cars: " << numVIP << " VIP, " << numCombo << " COMBO, "
-        << numRemote << " remote (rescued by " << N_RB << " vans)\n";
+    // The summary is shown only in the interactive mode. The silent mode must print
+    // nothing but its own two messages.
+    if (interactive)
+    {
+        cout << "\n===== Simulation finished =====\n"
+            << "Timesteps : " << timestep << "\n"
+            << "Cars      : " << totalCars << "\n"
+            << "FNSH      : " << fnsh << "\n"
+            << "CNCL      : " << cncl << "\n"
+            << "FNSH + CNCL == cars generated ? "
+            << (fnsh + cncl == totalCars ? "YES" : "NO") << "\n";
+        cout << "Bonus cars: " << numVIP << " VIP, " << numCombo << " COMBO, "
+            << numRemote << " remote (rescued by " << N_RB << " vans)\n";
+    }
+}
+
+// ------------------------------------------------------------
+//  Results for the output file (Member 4)
+// ------------------------------------------------------------
+
+// Every finished or cancelled car goes into 'out' with its finish timestep as the priority.
+// The priQueue serves the HIGHEST number first, so the cars come out in DESCENDING order of FT.
+// The stacks only offer pop / push, so each stack is emptied into a temporary stack and then
+// filled again: the order of the cars in the stacks is the same as before.
+void Center::collectResults(priQueue<Car*>& out)
+{
+    ArrayStack<Car*> temp;
+    Car* c;
+
+    while (Finished_cars.pop(c))  { out.enqueue(c, c->getFT()); temp.push(c); }
+    while (temp.pop(c))           Finished_cars.push(c);
+
+    while (Cancelled_cars.pop(c)) { out.enqueue(c, c->getFT()); temp.push(c); }
+    while (temp.pop(c))           Cancelled_cars.push(c);
+}
+
+// The statistics block. What can be computed from the cars is computed here:
+//   - averages over ALL the cars (finished and cancelled)
+//   - the cancellation rate
+//   - FS and SS average waiting time, over the FINISHED cars (their sequence type is known)
+// NOT done yet (they stay 0): the bay utilization and the rescheduling rate. They need counters
+// that the simulation does not keep yet.
+void Center::computeStatistics(Statistics& s)
+{
+    s = Statistics();
+    s.totalTime = timestep;
+    s.totalCars = totalCars;
+    if (totalCars == 0) return;
+
+    long sumTW = 0, sumTS = 0;
+    int  nFS = 0, nSS = 0;
+    long waitFS = 0, waitSS = 0;
+    int  kindCount[4] = { 0, 0, 0, 0 };          // 0 = VIP, 1 = COMBO, 2 = remote, 3 = normal
+    long kindWait[4] = { 0, 0, 0, 0 };           // total waiting time of each kind
+
+    ArrayStack<Car*> temp;
+    ArrayStack<Car*>* stacks[2] = { &Finished_cars, &Cancelled_cars };
+    Car* c;
+    for (int k = 0; k < 2; k++)
+    {
+        while (stacks[k]->pop(c))                    // empty the stack, remember every car
+        {
+            sumTW += c->getTW();
+            sumTS += c->getTS();
+            int kind = c->getDistance() > 0 ? 2 : c->isCombo() ? 1 : c->getVIPLevel() > 0 ? 0 : 3;
+            kindCount[kind]++;
+            kindWait[kind] += c->getTW();
+            if (k == 0)                              // finished cars only
+            {
+                if (c->getSeqType() == FS) { nFS++; waitFS += c->getTW(); }
+                else                       { nSS++; waitSS += c->getTW(); }
+            }
+            temp.push(c);
+        }
+        while (temp.pop(c)) stacks[k]->push(c);      // fill it again, same order
+    }
+
+    s.avgTW = (double)sumTW / totalCars;
+    s.avgTS = (double)sumTS / totalCars;
+    s.waitServiceRatio = s.avgTS > 0 ? 100.0 * s.avgTW / s.avgTS : 0;
+    s.cancelRate = 100.0 * Cancelled_cars.GetCount() / totalCars;
+    s.fsAvgWT = nFS > 0 ? (double)waitFS / nFS : 0;
+    s.ssAvgWT = nSS > 0 ? (double)waitSS / nSS : 0;
+    s.latencyReduction = (s.ssAvgWT > 0 && nFS > 0) ? 100.0 * (s.ssAvgWT - s.fsAvgWT) / s.ssAvgWT : 0;
+
+    // BONUS statistics: how many cars of each kind, and how long each kind waited on average
+    s.numVIP = kindCount[0];     s.avgTWVIP    = kindCount[0] > 0 ? (double)kindWait[0] / kindCount[0] : 0;
+    s.numCombo = kindCount[1];   s.avgTWCombo  = kindCount[1] > 0 ? (double)kindWait[1] / kindCount[1] : 0;
+    s.numRemote = kindCount[2];  s.avgTWRemote = kindCount[2] > 0 ? (double)kindWait[2] / kindCount[2] : 0;
+    s.numNormal = kindCount[3];  s.avgTWNormal = kindCount[3] > 0 ? (double)kindWait[3] / kindCount[3] : 0;
 }
 
 // Random mode (no input file): create the random cars, then run the same simulation.

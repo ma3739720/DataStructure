@@ -653,17 +653,26 @@ int main()
 //   4. UI::printAll: labels, counts, only 15 IDLE cars, newest first in the stacks, empty lists
 //   5. Center::simulate with 1, 2, 10, 50, 100 and 1000 cars: FNSH + CNCL == cars generated
 //   6. Bonus: VIP priority order, van travel time, the print formats and the bonus part of the screen
-//   7. No memory leak
+//   7. Phase 2 files: InputReader accepts a good file and refuses bad ones with a reason; OutputWriter
+//      writes one line per car sorted DESCENDING by FT (FT = VT + TW + TS, State F or C) and the
+//      statistics block; the output file is also created when the input file is bad
+//   8. Bonus in the files: car types V level / C / R km / N in the input, the Type column and the
+//      Bonus Statistics block in the output (only when the input has bonus cars)
+//   9. No memory leak
 
 /*#include <iostream>
 #include <sstream>
 #include <string>
 #include <cstdlib>
+#include <cstdio>
+#include <cstring>
 #ifdef _DEBUG
 #include <crtdbg.h>
 #endif
 #include "Center.h"
 #include "UI.h"
+#include "InputReader.h"
+#include "OutputWriter.h"
 
     static int passed = 0, failed = 0;
 
@@ -902,7 +911,7 @@ int main()
         checkTrue("REDY section", contains(out, "1 REDY: [C3, 10, 10]"));
         checkTrue("free diagnosis bays", contains(out, "1 Diag Bays: D2"));
         checkTrue("cars in diagnosis", contains(out, "1 Cars in Diag: [C18, D1]"));
-        checkTrue("WAIT_MU section", contains(out, "2 MU cars waiting: [C4, 5] [C5, 4]"));
+        checkTrue("WAIT_MU section", contains(out, "2 MU cars waiting [C4, 5] [C5, 4]"));
         checkTrue("free MB list", contains(out, "2 MB free: M1, M2"));
         checkTrue("free EB list", contains(out, "1 EB free: E1"));
         checkTrue("free WB list shows the free capacity", contains(out, "1 WB free: W1(cap 2)"));
@@ -1114,6 +1123,257 @@ int main()
         checkTrue("the run generated VIP, COMBO and remote cars", vips > 0 && combos > 0 && remotes > 0);
     }
 
+    // ------------------------------------------------------------------
+    // TEST 5c: PHASE 2 FILES (InputReader, OutputWriter, collectResults, computeStatistics)
+    // ------------------------------------------------------------------
+    static void writeText(const char* name, const char* text)
+    {
+        FILE* f = nullptr;
+        if (fopen_s(&f, name, "w") == 0 && f) { fputs(text, f); fclose(f); }
+    }
+
+    static bool fileExists(const char* name)
+    {
+        FILE* f = nullptr;
+        if (fopen_s(&f, name, "r") != 0 || !f) return false;
+        fclose(f);
+        return true;
+    }
+
+    static void testPhase2Files()
+    {
+        std::cout << "\n--- Phase 2: input file, output file, statistics ---" << std::endl;
+        const char* inName = "m4_test_input.txt";
+        const char* outName = "m4_test_output.txt";
+        char error[256];
+        InputReader reader;
+        OutputWriter writer;
+
+        // ---- a good file: 2 diagnosis, 2 mechanical, 2 electrical, 1 wash bay (capacity 2), Pcancel 10, Presc 10, 6 cars ----
+        writeText(inName, "2 2 2 1\n2\n10 10\n6\n1 1 1 2\n1 2 3 1\n2 3 1 2\n4 4 4 1\n5 5 5 3\n8 6 12 2\n");
+        {
+            Center center;
+            checkTrue("reader: a good file is accepted", reader.read(inName, center, error, 256));
+            checkTrue("reader: all the cars of the file are loaded", center.getTotalCars() == 6);
+
+            srand(3);
+            {
+                CaptureCout cap;
+                center.run(false);
+            }
+            checkTrue("the simulation on the file ends with every car finished or cancelled",
+                center.getFinishedCount() + center.getCancelledCount() == 6);
+
+            Statistics st;
+            center.computeStatistics(st);
+            checkTrue("statistics: total time and total cars", st.totalTime == center.getTimestep() && st.totalCars == 6);
+            checkTrue("statistics: the cancellation rate matches the cancelled cars",
+                st.cancelRate > 100.0 * center.getCancelledCount() / 6 - 0.001 &&
+                st.cancelRate < 100.0 * center.getCancelledCount() / 6 + 0.001);
+
+            priQueue<Car*> results;
+            center.collectResults(results);
+            checkTrue("collectResults: gives every finished and cancelled car", results.GetCount() == 6);
+            checkTrue("collectResults: the stacks of the Center are not changed",
+                center.getFinishedCount() + center.getCancelledCount() == 6);
+
+            checkTrue("writer: the output file is created", writer.write(outName, results, st));
+            checkTrue("writer: the car queue is empty afterwards", results.GetCount() == 0);
+
+            // read the output file back and check it line by line
+            FILE* f = nullptr;
+            fopen_s(&f, outName, "r");
+            char line[256];
+            int carLines = 0, last = 1000000;
+            bool header = false, statsBlock = false, sorted = true, formula = true, states = true;
+            while (f && fgets(line, 256, f))
+            {
+                int ft, cid, pt, vt, tw, ts;
+                char state;
+                if (strncmp(line, "FT\tCID", 6) == 0) header = true;
+                else if (strstr(line, "Total Simulation Time") != nullptr) statsBlock = true;
+                else if (sscanf_s(line, "%d\tC%d\t%d\t%d\t%d\t%d\t%c", &ft, &cid, &pt, &vt, &tw, &ts, &state, 1) == 7)
+                {
+                    carLines++;
+                    if (ft > last) sorted = false;               // FT must never go up
+                    last = ft;
+                    if (ft != vt + tw + ts) formula = false;     // FT = VT + TW + TS
+                    if (state != 'F' && state != 'C') states = false;
+                }
+            }
+            if (f) fclose(f);
+            checkTrue("output file: the header line", header);
+            checkTrue("output file: one line per car", carLines == 6);
+            checkTrue("output file: sorted in DESCENDING order of FT", sorted);
+            checkTrue("output file: FT = VT + TW + TS on every line", formula);
+            checkTrue("output file: the state is F or C", states);
+            checkTrue("output file: the statistics block", statsBlock);
+        }
+
+        // ---- files the reader must refuse (with a reason), the output file is still created ----
+        {
+            Center c;
+            checkTrue("reader: a missing file is refused, with a reason",
+                !reader.read("m4_no_such_file.txt", c, error, 256) && error[0] != '\0');
+        }
+        {
+            writeText(inName, "3 3 x 2\n3\n5 5\n1\n1 1 1 1\n");
+            Center c;
+            checkTrue("reader: a wrong first line is refused", !reader.read(inName, c, error, 256) && error[0] != '\0');
+        }
+        {
+            writeText(inName, "3 3 3 2\n3\n150 5\n1\n1 1 1 1\n");
+            Center c;
+            checkTrue("reader: a probability above 100 is refused", !reader.read(inName, c, error, 256));
+        }
+        {
+            writeText(inName, "3 3 3 2\n3\n5 5\n3\n1 1 1 2\n2 2 2 2\n");
+            Center c;
+            checkTrue("reader: fewer car lines than M is refused", !reader.read(inName, c, error, 256));
+        }
+        remove(outName);
+        checkTrue("writeError: the output file is created even when the input was bad",
+            writer.writeError(outName, error) && fileExists(outName));
+
+        // ---- a file with 0 cars ----
+        {
+            writeText(inName, "3 3 3 2\n3\n5 5\n0\n");
+            Center c;
+            checkTrue("reader: a file with 0 cars is accepted", reader.read(inName, c, error, 256));
+            { CaptureCout cap; c.run(false); }
+            Statistics st;
+            c.computeStatistics(st);
+            priQueue<Car*> results;
+            c.collectResults(results);
+            checkTrue("0 cars: no result lines and an output file is still written",
+                results.GetCount() == 0 && writer.write(outName, results, st));
+        }
+
+        remove(inName);
+        remove(outName);
+    }
+
+    // ------------------------------------------------------------------
+    // TEST 5d: BONUS in the files
+    //   - the input reader accepts the car types  V level, C, R km, N  and refuses wrong ones
+    //   - a remote car gets VT = PT
+    //   - the statistics count the cars of each kind
+    //   - the output file gets the "Type" column and the "Bonus Statistics" block, and ONLY when the
+    //     input file has bonus cars (a plain file gives exactly the plain format)
+    // ------------------------------------------------------------------
+    static void testBonusFiles()
+    {
+        std::cout << "\n--- BONUS in the input and output files ---" << std::endl;
+        const char* inName = "m4_bonus_input.txt";
+        const char* outName = "m4_bonus_output.txt";
+        char error[256];
+        InputReader reader;
+        OutputWriter writer;
+
+        // 5 cars: a VIP (level 3), a combo, a remote car (25 km, PT written as 3 but must become VT = 2),
+        // a car with an explicit N, and a car without a type
+        writeText(inName, "3 3 3 2\n3\n10 10\n5\n1 1 1 2 V 3\n1 2 2 2 C\n2 3 3 2 R 25\n3 4 4 2 N\n4 5 5 2\n");
+        {
+            Center center;
+            checkTrue("bonus reader: a file with V, C, R and N cars is accepted", reader.read(inName, center, error, 256));
+            checkTrue("bonus reader: all 5 cars are loaded", center.getTotalCars() == 5);
+            checkTrue("bonus reader: 1 VIP, 1 COMBO and 1 remote car are counted",
+                center.getNumVIP() == 1 && center.getNumCombo() == 1 && center.getNumRemote() == 1);
+
+            srand(4);
+            { CaptureCout cap; center.run(false); }
+            checkTrue("bonus: the simulation ends with every car finished or cancelled",
+                center.getFinishedCount() + center.getCancelledCount() == 5);
+
+            Statistics st;
+            center.computeStatistics(st);
+            checkTrue("bonus statistics: the cars of each kind are counted",
+                st.numVIP == 1 && st.numCombo == 1 && st.numRemote == 1 && st.numNormal == 2 && st.hasBonusCars());
+
+            priQueue<Car*> results;
+            center.collectResults(results);
+            checkTrue("bonus writer: the output file is created", writer.write(outName, results, st));
+
+            FILE* f = nullptr;
+            fopen_s(&f, outName, "r");
+            char line[256];
+            bool header = false, bonusBlock = false, remoteForced = false, typesOk = true;
+            int carLines = 0;
+            while (f && fgets(line, 256, f))
+            {
+                int ft, cid, pt, vt, tw, ts;
+                char state, type[8];
+                if (strncmp(line, "FT\tCID\tPT\tVT\tTW\tTS\tState\tType", 29) == 0) header = true;
+                else if (strstr(line, "Bonus Statistics") != nullptr) bonusBlock = true;
+                else if (sscanf_s(line, "%d\tC%d\t%d\t%d\t%d\t%d\t%c\t%7s", &ft, &cid, &pt, &vt, &tw, &ts, &state, 1, type, 8) == 8)
+                {
+                    carLines++;
+                    if (cid == 3 && pt == vt) remoteForced = true;      // the remote car: PT was changed to VT
+                    if (cid == 1 && strcmp(type, "V3") != 0) typesOk = false;
+                    if (cid == 2 && strcmp(type, "C") != 0) typesOk = false;
+                    if (cid == 3 && strcmp(type, "R") != 0) typesOk = false;
+                    if ((cid == 4 || cid == 5) && strcmp(type, "N") != 0) typesOk = false;
+                }
+            }
+            if (f) fclose(f);
+            checkTrue("bonus output: the header has the Type column", header);
+            checkTrue("bonus output: 5 car lines", carLines == 5);
+            checkTrue("bonus output: the types are V3, C, R, N, N", typesOk);
+            checkTrue("bonus input: a remote car gets VT = PT", remoteForced);
+            checkTrue("bonus output: the Bonus Statistics block", bonusBlock);
+        }
+
+        // ---- wrong bonus types are refused with a reason ----
+        {
+            writeText(inName, "3 3 3 2\n3\n5 5\n1\n1 1 1 2 V 9\n");
+            Center c;
+            checkTrue("bonus reader: a VIP level above 3 is refused", !reader.read(inName, c, error, 256) && error[0] != '\0');
+        }
+        {
+            writeText(inName, "3 3 3 2\n3\n5 5\n1\n1 1 1 2 V\n");
+            Center c;
+            checkTrue("bonus reader: a VIP car without a level is refused", !reader.read(inName, c, error, 256));
+        }
+        {
+            writeText(inName, "3 3 3 2\n3\n5 5\n1\n1 1 1 2 R\n");
+            Center c;
+            checkTrue("bonus reader: a remote car without a distance is refused", !reader.read(inName, c, error, 256));
+        }
+        {
+            writeText(inName, "3 3 3 2\n3\n5 5\n1\n1 1 1 2 X 4\n");
+            Center c;
+            checkTrue("bonus reader: an unknown type is refused", !reader.read(inName, c, error, 256));
+        }
+
+        // ---- a file with NO bonus car gives exactly the plain output format ----
+        {
+            writeText(inName, "3 3 3 2\n3\n5 5\n2\n1 1 1 2\n2 2 2 2\n");
+            Center c;
+            reader.read(inName, c, error, 256);
+            srand(2);
+            { CaptureCout cap; c.run(false); }
+            Statistics st;
+            c.computeStatistics(st);
+            priQueue<Car*> results;
+            c.collectResults(results);
+            writer.write(outName, results, st);
+            FILE* f = nullptr;
+            fopen_s(&f, outName, "r");
+            char line[256];
+            bool typeColumn = false, bonusBlock = false;
+            while (f && fgets(line, 256, f))
+            {
+                if (strstr(line, "Type") != nullptr) typeColumn = true;
+                if (strstr(line, "Bonus Statistics") != nullptr) bonusBlock = true;
+            }
+            if (f) fclose(f);
+            checkTrue("plain file: no Type column and no Bonus Statistics block", !typeColumn && !bonusBlock);
+        }
+
+        remove(inName);
+        remove(outName);
+    }
+
 #ifdef _DEBUG
     // ------------------------------------------------------------------
     // TEST 6: no memory leak. Center must delete every car and bay exactly once.
@@ -1144,6 +1404,8 @@ int main()
         testUI();
         testSimulation();
         testBonus();
+        testPhase2Files();
+        testBonusFiles();
 #ifdef _DEBUG
         testNoLeaks();
 #endif
@@ -1152,24 +1414,87 @@ int main()
     }
 */
 
-// ===================== ACTIVE CODE: Phase 1 simulation =====================
-// Phase 1.2 main: runs the random simulation.
-//   Carservice.exe          -> interactive: prints all lists every timestep, press a key to continue
-
+// ===================== ACTIVE CODE: the program (Member 4) =====================
+//   Carservice.exe                  Phase 2: asks for the mode (interactive / silent) and for the
+//                                   input and output file names, reads the input file, simulates,
+//                                   and ALWAYS writes the output file.
+//   Carservice.exe random           the random simulation of Phase 1 (no files), 1000 cars
+//   Carservice.exe random auto      the same without printing (only a short summary at the end)
+//   Carservice.exe random [auto] N  N cars instead of 1000 (at most 5000, the size of the stacks)
+//
+// The tests of every member are kept above, each in a commented block with its own main().
+// To run one of them: comment out the main() below, then remove the comment markers around that block.
 #include <iostream>
 #include <cstdlib>
 #include <ctime>
 #include <cstring>
 #include "Center.h"
+#include "UI.h"
+#include "InputReader.h"
+#include "OutputWriter.h"
 
-int main(int argc, char* argv[])
+// ---------------------------------------------------------------------------
+// Phase 2: the real program.
+//   1. ask for the mode and the file names        (UI)
+//   2. read the input file                        (InputReader -> Center)
+//   3. simulate                                   (Center::run)
+//   4. write the output file                      (OutputWriter)
+// The output file is created in BOTH modes, even if the input file could not be read.
+// ---------------------------------------------------------------------------
+static int runFromFiles()
 {
-    // Default settings: interactive screen, 1000 cars.
+    UI ui;
+    InterfaceMode mode = ui.readMode();
+
+    char inName[256], outName[256];
+    if (!ui.readInputFileName(inName, 256) || !ui.readOutputFileName(outName, 256))
+    {
+        ui.printMessage("No file name was given.");
+        return 1;
+    }
+
+    Center center;
+    InputReader reader;
+    OutputWriter writer;
+
+    char error[256];
+    if (!reader.read(inName, center, error, 256))
+    {
+        ui.printMessage(error);
+        writer.writeError(outName, error);      // the output file must ALWAYS be created
+        return 1;
+    }
+
+    srand((unsigned)time(0));                   // the services of the cars are random
+
+    if (mode == SILENT_MODE) ui.printSilentStart();
+    center.run(mode == INTERACTIVE_MODE);       // silent mode: nothing is printed while it runs
+
+    Statistics stats;
+    center.computeStatistics(stats);
+    priQueue<Car*> results;                     // every finished / cancelled car, highest FT first
+    center.collectResults(results);
+
+    if (!writer.write(outName, results, stats))
+    {
+        ui.printMessage("Cannot create the output file.");
+        return 1;
+    }
+
+    if (mode == SILENT_MODE) ui.printSilentEnd();
+    else                     ui.printMessage("Output file created.");
+    return 0;
+}
+
+// ---------------------------------------------------------------------------
+// Phase 1: the random simulation (no files). Kept for quick checking.
+// ---------------------------------------------------------------------------
+static int runRandom(int argc, char* argv[])
+{
     bool interactive = true;
     int numCars = 1000;
 
-    // Read the command-line words: "auto", or a number (= how many cars).
-    for (int i = 1; i < argc; i++)
+    for (int i = 2; i < argc; i++)              // argv[1] is the word "random"
     {
         if (std::strcmp(argv[i], "auto") == 0) interactive = false;
         else numCars = std::atoi(argv[i]);
@@ -1177,9 +1502,27 @@ int main(int argc, char* argv[])
     // The lab ArrayStack holds at most 5000 cars (FNSH and CNCL), so more cars would not fit.
     if (numCars < 1 || numCars > 5000) numCars = 1000;
 
-    srand((unsigned)time(0));        // a different random run every time the program starts
-
-    Center center;                   // owns all the lists and the bays
+    srand((unsigned)time(0));
+    Center center;
     center.simulate(numCars, interactive);
+
+    if (!interactive)                           // run() prints its summary only in the interactive mode
+    {
+        int fnsh = center.getFinishedCount(), cncl = center.getCancelledCount();
+        std::cout << "\n===== Simulation finished =====\n"
+                  << "Timesteps : " << center.getTimestep() << "\n"
+                  << "Cars      : " << center.getTotalCars() << "\n"
+                  << "FNSH      : " << fnsh << "\n"
+                  << "CNCL      : " << cncl << "\n"
+                  << "FNSH + CNCL == cars generated ? "
+                  << (fnsh + cncl == center.getTotalCars() ? "YES" : "NO") << "\n";
+    }
     return 0;
+}
+
+int main(int argc, char* argv[])
+{
+    if (argc > 1 && std::strcmp(argv[1], "random") == 0)
+        return runRandom(argc, argv);
+    return runFromFiles();
 }
