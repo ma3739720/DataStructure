@@ -190,7 +190,7 @@ int LinkedQueue<T>::GetCount() const
 // Prints every item from the front to the back, separated by sep. The queue is not changed.
 // Items are printed with operator<< (Car*, bay pointers, ... have one). O(n)
 template <typename T>
-void LinkedQueue<T>::print(std::ostream& out, const char* sep) const
+void LinkedQueue<T>::print(ostream& out, const char* sep) const
 {
 	bool first = true;
 	for (Node<T>* p = frontPtr; p; p = p->getNext())

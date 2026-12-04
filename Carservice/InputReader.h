@@ -1,11 +1,8 @@
 #pragma once
-// ============================================================
-//  InputReader (Member 4)
-//
 //  Reads the input file and gives its content to the Center. It is a separate class because
-//  the UI class is NOT responsible for reading or writing files (Appendix A).
+//  the UI class is NOT responsible for reading or writing files.
 //
-//  FILE FORMAT (as in the "File Format Specifications" page):
+//  FILE FORMAT:
 //      N_DU N_MU N_EU N_WU        number of bays of each unit (diagnosis, mechanical, electrical, wash)
 //      WB_Cap                     how many cars a wash bay can hold
 //      Pcancel Presc              cancellation and rescheduling probabilities (0 .. 100)

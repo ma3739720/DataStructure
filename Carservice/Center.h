@@ -12,9 +12,8 @@
 //       list to another only moves the pointer.
 //    3. A car points to the bay it is using (Car::setAssignedBay), so there is no "busy bay" list.
 //  4. Every car and every bay is deleted exactly once in the destructor of Center.
-//    VIP cars, COMBO multi-bay cars and the mobile Rescue Unit for remote cars.
 
-// ============================================================
+
 #include <iostream>
 #include <cstdlib>
 #include <ctime>
@@ -53,7 +52,7 @@ class Center
     // ---------------- the 15 lists (pointers) ----------------
 
     IDLE_List                IDLE_cars;        // 1  cars that have not arrived yet, sorted by VT
-    ERLY_List                ERLY_cars;        // 2  early cars, sorted by PT (smallest first)
+    ERLY_List                ERLY_cars;        // 2  early cars, sorted by PT (smallest first fa bn3ml -ve pt)
     LATE_List                LATE_cars;        // 3  late cars, in arrival order
     REDY_List                REDY_cars;        // 4  cars ready for diagnosis (FCFS)
     LinkedQueue<DiagBay*>    Free_D_List;      // 5  free diagnosis bays (the one free longest is used first)

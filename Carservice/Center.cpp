@@ -763,11 +763,10 @@ void Center::collectResults(priQueue<Car*>& out)
 }
 
 // The statistics block. What can be computed from the cars is computed here:
-//   - averages over ALL the cars (finished and cancelled)
-//   - the cancellation rate
-//   - FS and SS average waiting time, over the FINISHED cars (their sequence type is known)
-// NOT done yet (they stay 0): the bay utilization and the rescheduling rate. They need counters
-// that the simulation does not keep yet.
+//  averages over ALL the cars (finished and cancelled)
+//  the cancellation rate
+//  FS and SS average waiting time, over the FINISHED cars
+
 void Center::computeStatistics(Statistics& s)
 {
     s = Statistics();
@@ -805,13 +804,13 @@ void Center::computeStatistics(Statistics& s)
 
     s.avgTW = (double)sumTW / totalCars;
     s.avgTS = (double)sumTS / totalCars;
-    s.waitServiceRatio = s.avgTS > 0 ? 100.0 * s.avgTW / s.avgTS : 0;
-    s.cancelRate = 100.0 * Cancelled_cars.GetCount() / totalCars;
+    s.waitServiceRatio = s.avgTS > 0 ?(s.avgTW / s.avgTS)*100 : 0;
+    s.cancelRate = (Cancelled_cars.GetCount() / totalCars) * 100;
     s.fsAvgWT = nFS > 0 ? (double)waitFS / nFS : 0;
     s.ssAvgWT = nSS > 0 ? (double)waitSS / nSS : 0;
     s.latencyReduction = (s.ssAvgWT > 0 && nFS > 0) ? 100.0 * (s.ssAvgWT - s.fsAvgWT) / s.ssAvgWT : 0;
 
-    // BONUS statistics: how many cars of each kind, and how long each kind waited on average
+ 
     s.numVIP = kindCount[0];     s.avgTWVIP    = kindCount[0] > 0 ? (double)kindWait[0] / kindCount[0] : 0;
     s.numCombo = kindCount[1];   s.avgTWCombo  = kindCount[1] > 0 ? (double)kindWait[1] / kindCount[1] : 0;
     s.numRemote = kindCount[2];  s.avgTWRemote = kindCount[2] > 0 ? (double)kindWait[2] / kindCount[2] : 0;

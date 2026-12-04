@@ -3,8 +3,6 @@
 //
 //  WHAT IT DOES
 //    All the console output of the simulation . It prints the screen
-//    described in the "Program Interface" page of the project document.
-//
 //  HOW IT WORKS
 //    - It receives REFERENCES to the lists as parameters, and for every list it only prints
 //      a label and calls the list's own print(). So the UI does not know how a list stores
@@ -34,7 +32,7 @@ class UI
 {
     // Prints one title line such as "=========== IDLE Cars [CarID, VT, PT] ===========".
     // fill is '=' for the big sections and '-' for the small ones (as drawn in the doc).
-    static void header(std::ostream& out, const char* title, char fill);
+    static void header(ostream& out, const char* title, char fill);
 
 public:
     // ---- reading from the user (Phase 2) ----

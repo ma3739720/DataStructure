@@ -6,10 +6,6 @@ bool OutputWriter::write(const char* fileName, priQueue<Car*>& cars, const Stati
     FILE* f = nullptr;
     if (fopen_s(&f, fileName, "w") != 0 || f == nullptr)
         return false;
-
-    // BONUS: when the file has VIP, COMBO or remote cars, every line gets one more column, "Type"
-    // (N normal, V1..V3 VIP level, C combo, R remote), and a bonus block is added at the end.
-    // Without bonus cars the file is exactly the format of the document.
     bool bonus = s.hasBonusCars();
 
     // ---- one line per car, highest finish timestep first ----

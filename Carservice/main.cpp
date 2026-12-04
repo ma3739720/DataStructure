@@ -1441,6 +1441,7 @@ int main()
 //   4. write the output file                      (OutputWriter)
 // The output file is created in BOTH modes, even if the input file could not be read.
 // ---------------------------------------------------------------------------
+/*
 static int runFromFiles()
 {
     UI ui;
@@ -1463,12 +1464,13 @@ static int runFromFiles()
         ui.printMessage(error);
         writer.writeError(outName, error);      // the output file must ALWAYS be created
         return 1;
+        
     }
 
     srand((unsigned)time(0));                   // the services of the cars are random
 
     if (mode == SILENT_MODE) ui.printSilentStart();
-    center.run(mode == INTERACTIVE_MODE);       // silent mode: nothing is printed while it runs
+	center.run(mode == INTERACTIVE_MODE);       // silent mode: nothing is printed while it runs bas law interactive mode: the UI prints every timestep went el bthrko bel keyboard keys
 
     Statistics stats;
     center.computeStatistics(stats);
@@ -1499,7 +1501,7 @@ static int runRandom(int argc, char* argv[])
         if (std::strcmp(argv[i], "auto") == 0) interactive = false;
         else numCars = std::atoi(argv[i]);
     }
-    // The lab ArrayStack holds at most 5000 cars (FNSH and CNCL), so more cars would not fit.
+
     if (numCars < 1 || numCars > 5000) numCars = 1000;
 
     srand((unsigned)time(0));
@@ -1509,7 +1511,7 @@ static int runRandom(int argc, char* argv[])
     if (!interactive)                           // run() prints its summary only in the interactive mode
     {
         int fnsh = center.getFinishedCount(), cncl = center.getCancelledCount();
-        std::cout << "\n===== Simulation finished =====\n"
+     cout << "\n===== Simulation finished =====\n"
                   << "Timesteps : " << center.getTimestep() << "\n"
                   << "Cars      : " << center.getTotalCars() << "\n"
                   << "FNSH      : " << fnsh << "\n"
@@ -1518,11 +1520,50 @@ static int runRandom(int argc, char* argv[])
                   << (fnsh + cncl == center.getTotalCars() ? "YES" : "NO") << "\n";
     }
     return 0;
-}
+}*/
 
-int main(int argc, char* argv[])
+int main()
 {
-    if (argc > 1 && std::strcmp(argv[1], "random") == 0)
-        return runRandom(argc, argv);
-    return runFromFiles();
+        UI ui;
+    InterfaceMode mode = ui.readMode();
+
+    char inName[256], outName[256];
+    if (!ui.readInputFileName(inName, 256) || !ui.readOutputFileName(outName, 256))
+    {
+        ui.printMessage("No file name was given.");
+        return 1;
+    }
+
+    Center center;
+    InputReader reader;
+    OutputWriter writer;
+
+    char error[256];
+    if (!reader.read(inName, center, error, 256))
+    {
+        ui.printMessage(error);
+        writer.writeError(outName, error);      // the output file must ALWAYS be created
+        return 1;
+
+    }
+
+    srand((unsigned)time(0));                   // the services of the cars are random
+
+    if (mode == SILENT_MODE) ui.printSilentStart();
+    center.run(mode == INTERACTIVE_MODE);       // silent mode: nothing is printed while it runs bas law interactive mode: the UI prints every timestep went el bthrko bel keyboard keys
+
+    Statistics stats;
+    center.computeStatistics(stats);
+    priQueue<Car*> results;                     // every finished / cancelled car, highest FT first
+    center.collectResults(results);
+
+    if (!writer.write(outName, results, stats))
+    {
+        ui.printMessage("Cannot create the output file.");
+        return 1;
+    }
+
+    if (mode == SILENT_MODE) ui.printSilentEnd();
+    else                     ui.printMessage("Output file created.");
+    return 0;
 }

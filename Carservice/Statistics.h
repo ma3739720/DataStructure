@@ -2,23 +2,21 @@
 // ============================================================
 //  Statistics: the numbers of the "Statistics" block at the end of the output file.
 //
-//  Center::computeStatistics() fills it, OutputWriter prints it (Member 4).
-//  It is only a bag of numbers: no lists and no logic.
-//
-//  Filled today by computeStatistics():
+ //Center::computeStatistics() fills it.
+//  Filled by computeStatistics():
 //      totalTime, totalCars, avgTW, avgTS, waitServiceRatio, cancelRate, fsAvgWT, ssAvgWT, latencyReduction
 //  Still to be filled by the member who writes the statistics (they stay 0 until then):
-//      utilMB, utilWB, utilEB, utilDB   (bay utilization, in %)
-//      rescheduleRate                   (in %)
+//      utilMB, utilWB, utilEB, utilDB, presc  (bay utilization, in %)
+//     
 // ============================================================
 struct Statistics
 {
-    int    totalTime;          // total simulation time (timesteps)
-    int    totalCars;          // number of cars in the input file
+    int    totalTime;          // timesteps
+    int    totalCars;          // no cars (finished + cancelled)
 
-    double avgTW;              // average waiting time of a car (timesteps)
-    double avgTS;              // average service time of a car (timesteps)
-    double waitServiceRatio;   // avgTW / avgTS, in %
+    double avgTW;              // waiting timestep
+    double avgTS;              // service 
+    double waitServiceRatio;   // avgTW / avgTS x100
 
     double utilMB;             // bay utilization per type, in %
     double utilWB;
@@ -32,7 +30,6 @@ struct Statistics
     double ssAvgWT;            // average waiting time of the finished cars with a strict sequence
     double latencyReduction;   // how much shorter FS waits than SS, in %
 
-    // ---- BONUS statistics (VIP cars, COMBO cars, remote cars rescued by a van) ----
     // The bonus block of the output file is written only when the input file has bonus cars.
     int    numVIP, numCombo, numRemote, numNormal;          // how many cars of each kind
     double avgTWVIP, avgTWCombo, avgTWRemote, avgTWNormal;  // their average waiting time (TW)

@@ -2,8 +2,6 @@
 #include "Center.h"
 #include <cstdio>
 
-// The lab ArrayStack that holds the finished / cancelled cars has room for 5000 cars,
-// so a bigger input file could not be simulated.
 static const int MAX_CARS = 5000;
 
 // Writes the reason of a failure in the caller's buffer.
@@ -79,13 +77,12 @@ bool InputReader::read(const char* fileName, Center& center, char* errorMsg, int
     char line[256];
     for (int i = 1; i <= m; i++)
     {
-        // next line that is not empty (the end of the previous line is still in the buffer)
         bool got = false;
         while (fgets(line, 256, f))
         {
             int k = 0;
             while (line[k] == ' ' || line[k] == '\t' || line[k] == '\r' || line[k] == '\n') k++;
-            if (line[k] != '\0') { got = true; break; }
+            if (line[k] != '\0') { got = true; break; } 
         }
 
         int vt, cid, pt, dd, value = 0;

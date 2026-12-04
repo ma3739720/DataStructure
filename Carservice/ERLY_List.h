@@ -51,7 +51,7 @@ public:
     }
 
     // Prints: "<n> ERLY: [C33, 75, 82] [C16, 70, 84] ..."  (prints ALL cars, in PT order)
-    void Print(std::ostream& out = std::cout) const
+    void Print(ostream& out =cout) const
     {
         out << getCount() << " ERLY: ";
 

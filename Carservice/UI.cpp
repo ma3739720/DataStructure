@@ -21,7 +21,7 @@ static bool readLine(char* buffer, int size)
 {
     while (true)
     {
-        if (!std::cin.getline(buffer, size)) return false;
+        if (!cin.getline(buffer, size)) return false;
         if (buffer[0] != '\0') return true;          // an empty line is skipped: ask again
     }
 }
@@ -32,27 +32,27 @@ InterfaceMode UI::readMode()
 {
     while (true)
     {
-        char line[64];
-        std::cout << "Select the program mode:\n"
+        char line[10];
+     cout << "Select the program mode:\n"
                   << "  1 - Interactive (see every timestep, press a key to continue)\n"
                   << "  2 - Silent (only the output file is produced)\n"
                   << "Your choice: ";
-        if (!readLine(line, 64)) return SILENT_MODE;
+        if (!readLine(line, 10)) return SILENT_MODE;
         if (line[0] == '1' && line[1] == '\0') return INTERACTIVE_MODE;
         if (line[0] == '2' && line[1] == '\0') return SILENT_MODE;
-        std::cout << "Please type 1 or 2.\n";
+        cout << "Please type 1 or 2.\n";
     }
 }
 
 bool UI::readInputFileName(char* name, int size)
 {
-    std::cout << "Enter the input file name: ";
+    cout << "Enter the input file name: ";
     return readLine(name, size);
 }
 
 bool UI::readOutputFileName(char* name, int size)
 {
-    std::cout << "Enter the output file name: ";
+    cout << "Enter the output file name: ";
     return readLine(name, size);
 }
 
@@ -60,17 +60,17 @@ bool UI::readOutputFileName(char* name, int size)
 // In silent mode the program prints only these two lines (no details of the simulation).
 void UI::printSilentStart()
 {
-    std::cout << "Simulation Starts in silent mode ...\n";
+    cout << "Simulation Starts in silent mode ...\n";
 }
 
 void UI::printSilentEnd()
 {
-    std::cout << "Simulation ends, Output file created\n";
+    cout << "Simulation ends, Output file created\n";
 }
 
 void UI::printMessage(const char* text)
 {
-    std::cout << text << "\n";
+    cout << text << "\n";
 }
 
 // ---------------- output ----------------
@@ -78,8 +78,7 @@ void UI::printMessage(const char* text)
 // Which function prints what:
 //   - IDLE / ERLY / LATE / REDY : their own Print() , they print "<n> LABEL: items"
 //   - WAIT_MU / WAIT_EU / WAIT_WU : their own print() 
-//   - plain lab queues, priority queues and stacks : the print() added to the lab classes,
-//     preceded by the count from GetCount()
+
 void UI::printAll(int timestep,
     IDLE_List& idle, ERLY_List& erly, LATE_List& late, REDY_List& redy,
     LinkedQueue<DiagBay*>& freeDiag, priQueue<Car*>& diagCars,
@@ -88,7 +87,7 @@ void UI::printAll(int timestep,
     priQueue<Car*>& inServ,
     ArrayStack<Car*>& cancelled, ArrayStack<Car*>& finished)
 {
-    std::ostream& out = std::cout;
+ ostream& out = cout;
 
     out << "\n\n";                                      
     out << "Current Timestep:" << timestep << "\n";
@@ -138,7 +137,7 @@ void UI::printBonus(
     LinkedQueue<Car*>& waitCombo, LinkedQueue<Car*>& rmot,
     priQueue<Car*>& rescuing, LinkedQueue<RescueBay*>& freeRB)
 {
-    std::ostream& out = std::cout;
+ ostream& out = cout;
 
     // VIP lists are priority queues: they print from the highest priority
     header(out, "VIP Cars (highest priority first) [CarID, VT, PT]", '=');
