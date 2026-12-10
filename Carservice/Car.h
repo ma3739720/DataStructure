@@ -47,6 +47,7 @@ private:
     bool combo;            // true = needs ONE combined MB + EB service (no service list)
     int  distanceKM;       // > 0 = remote car, this far from the center
     Bay* assignedBay2;     // second bay of a combo car (the EB), nullptr otherwise
+    bool rescheduled;      // true if the car moved its appointment at least once
 
 public:
     Car(int id, int pt, int vt, int dd)
@@ -54,7 +55,7 @@ public:
         serviceCount(0), seqType(SS),
         status(IDLE), assignedBay(nullptr),
         TW(0), TS(0), FT(0), CT(0), bayEntryTime(0),
-        vipLevel(0), combo(false), distanceKM(0), assignedBay2(nullptr)
+        vipLevel(0), combo(false), distanceKM(0), assignedBay2(nullptr), rescheduled(false)
     {
     }
 
@@ -88,6 +89,8 @@ public:
 
     // ---------------- setters ----------------
     void setPT(int pt) { PT = pt; }      // early car reschedules
+    void setRescheduled() { rescheduled = true; }
+    bool wasRescheduled() const { return rescheduled; }
     void setVT(int vt) { VT = vt; }
     void setSeqType(SeqType s) { seqType = s; }
     void setStatus(CarStatus s) { status = s; }

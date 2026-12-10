@@ -3,11 +3,7 @@
 //  Statistics: the numbers of the "Statistics" block at the end of the output file.
 //
  //Center::computeStatistics() fills it.
-//  Filled by computeStatistics():
-//      totalTime, totalCars, avgTW, avgTS, waitServiceRatio, cancelRate, fsAvgWT, ssAvgWT, latencyReduction
-//  Still to be filled by the member who writes the statistics (they stay 0 until then):
-//      utilMB, utilWB, utilEB, utilDB, presc  (bay utilization, in %)
-//     
+//  Center::computeStatistics() fills every field.
 // ============================================================
 struct Statistics
 {

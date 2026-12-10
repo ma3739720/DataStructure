@@ -15,7 +15,7 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\headerfiles\QueueLinked.h">
+    <ClInclude Include="QueueLinked.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="WAIT_MU.h">

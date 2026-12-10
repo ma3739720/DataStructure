@@ -1522,7 +1522,7 @@ static int runRandom(int argc, char* argv[])
     return 0;
 }*/
 
-int main()
+/*int main()
 {
         UI ui;
     InterfaceMode mode = ui.readMode();
@@ -1565,5 +1565,55 @@ int main()
 
     if (mode == SILENT_MODE) ui.printSilentEnd();
     else                     ui.printMessage("Output file created.");
+    return 0;
+}*/  
+
+
+
+//just test everything in ourproject 
+#include <cstdio>   // snprintf
+
+int main()
+{
+    const char* names[] = { "1", "2", "3", "4", "5", "6", "_bonus" };
+    UI ui;
+    srand((unsigned)time(0));
+
+    for (int i = 0; i < 7; i++)
+    {
+        char inName[256], outName[256];
+        snprintf(inName, 256, "TestFiles/input%s.txt", names[i]);
+        snprintf(outName, 256, "TestFiles/run_output%s.txt", names[i]);
+
+        Center center;                      // new center for every file
+        InputReader reader;
+        OutputWriter writer;
+        char error[256];
+
+        if (!reader.read(inName, center, error, 256))   // load cars into IDLE
+        {
+            ui.printMessage(error);
+            writer.writeError(outName, error);
+            continue;
+        }
+
+        center.run(false);                  // all simulation steps (silent)
+
+        Statistics stats;
+        center.computeStatistics(stats);
+        priQueue<Car*> results;
+        center.collectResults(results);     // FNSH + CNCL, highest FT first
+
+        if (!writer.write(outName, results, stats))
+        {
+            ui.printMessage("Cannot create the output file.");
+            continue;
+        }
+
+        cout << inName << " : cars = " << center.getTotalCars()
+            << ", finished = " << center.getFinishedCount()
+            << ", cancelled = " << center.getCancelledCount()
+            << ", time = " << center.getTimestep() << "\n";
+    }
     return 0;
 }

@@ -85,6 +85,10 @@ class Center
     int Pcancel, Presc;
     int onTimeArrived, onTimeSinceLate;
 
+    // Bay utilization: total timesteps the bays of each unit were holding a car
+    long busyDB, busyMB, busyEB, busyWB;
+    int  numDB, numMB, numEB, numWB, washCapacity;   // size of each unit
+
     // ---------------- helpers ----------------
     void createBays();                        // creates every bay once and puts it in its free list
     void generateCars(int n);                 // creates n random cars, all start in IDLE

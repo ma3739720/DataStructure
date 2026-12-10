@@ -19,6 +19,9 @@ Center::Center() : timestep(1), totalCars(0), numVIP(0), numCombo(0), numRemote(
     Presc = 10;
     onTimeArrived = 0;
     onTimeSinceLate = 0;
+    busyDB = busyMB = busyEB = busyWB = 0;
+    numDB = N_DU; numMB = N_MU; numEB = N_EU; numWB = N_WU;
+    washCapacity = WB_CAP;
     createBays();
     createRescueUnits();
 }
@@ -108,6 +111,8 @@ void Center::configure(int nDU, int nMU, int nEU, int nWU, int washCap, int pcan
 
     Pcancel = pcancel;
     Presc = presc;
+    numDB = nDU; numMB = nMU; numEB = nEU; numWB = nWU;
+    washCapacity = washCap;
 }
 
 // One car line of the input file:  VT CID PT DD.
@@ -239,6 +244,17 @@ void Center::releaseBay(Car* c)
     Bay* b2 = c->getAssignedBay2();
     c->setAssignedBay(nullptr);
     c->setAssignedBay2(nullptr);
+
+    // add the time the car spent in each bay to that unit (rescue vans are not counted)
+    int spent = timestep - c->getBayEntryTime();
+    Bay* used[2] = { b, b2 };
+    for (int i = 0; i < 2; i++)
+    {
+        if (dynamic_cast<DiagBay*>(used[i]))      busyDB += spent;
+        else if (dynamic_cast<MechBay*>(used[i])) busyMB += spent;
+        else if (dynamic_cast<ElecBay*>(used[i])) busyEB += spent;
+        else if (dynamic_cast<WashBay*>(used[i])) busyWB += spent;
+    }
     releaseOne(b);
     releaseOne(b2);
 }
@@ -401,6 +417,7 @@ void Center::step_RescheduleEarly()
     if (span < 1) span = 1;
     int newVT = timestep + 1 + rand() % span;
 
+    c->setRescheduled();
     c->setPT(newPT);
     c->setVT(newVT);
     c->setStatus(IDLE);                          // it has not arrived yet
@@ -573,7 +590,10 @@ void Center::step_ServToFinish()
 // This runs before the normal assignment of step_WaitToServ, so single-bay cars cannot starve it.
 void Center::step_Combo()
 {
-    while (!WaitCombo.isEmpty() && !Free_MU_List.isEmpty() && !Free_EU_List.isEmpty())
+    // VIP cars have the highest priority: a combo car takes only bays the waiting VIP cars do not need
+    while (!WaitCombo.isEmpty()
+        && Free_MU_List.GetCount() > VIP_WaitMU.GetCount()
+        && Free_EU_List.GetCount() > VIP_WaitEU.GetCount())
     {
         Car* c; MechBay* m; ElecBay* e;
         WaitCombo.dequeue(c);
@@ -683,12 +703,14 @@ void Center::run(bool interactive)
         step_LateToRedy();       // 3. LATE -> REDY (after 3 on-time cars, max 2 per step)
         step_CancelLate();       // 4. Member 3: a random LATE car cancels   (probability Pcancel)
         step_RescheduleEarly();  // 5. Member 3: a random ERLY car reschedules (probability Presc)
-        step_RedyToDiag();       // 6. Member 2: REDY -> free diagnosis bays
-        step_DiagToWait();       //    Member 2: diagnosis done -> WAIT list (or Pcancel -> CNCL)
-        step_Combo();            //    bonus: combo cars first (they need two bays at once)
-        step_WaitToServ();       //    Member 2: WAIT -> free service bays
-        step_ServToFinish();     //    Member 2: service done -> next WAIT list or FNSH
+        // first collect the finished work, so a bay freed now can be used in the same timestep
+        step_DiagToWait();       // 6. Member 2: diagnosis done -> WAIT list (or Pcancel -> CNCL)
+        step_ServToFinish();     // 7. Member 2: service done -> next WAIT list or FNSH
         step_RescueReturn();     //    bonus: vans that are back
+        // then give the free bays and vans to the waiting cars
+        step_RedyToDiag();       // 8. Member 2: REDY -> free diagnosis bays
+        step_Combo();            //    bonus: combo cars (they need two bays at once)
+        step_WaitToServ();       // 9. Member 2: WAIT -> free service bays
         step_RescueDispatch();   //    bonus: free vans leave for remote cars
 
         checkNoCarLost();        // no car may disappear or appear
@@ -775,6 +797,7 @@ void Center::computeStatistics(Statistics& s)
     if (totalCars == 0) return;
 
     long sumTW = 0, sumTS = 0;
+    int  nRescheduled = 0;
     int  nFS = 0, nSS = 0;
     long waitFS = 0, waitSS = 0;
     int  kindCount[4] = { 0, 0, 0, 0 };          // 0 = VIP, 1 = COMBO, 2 = remote, 3 = normal
@@ -789,10 +812,11 @@ void Center::computeStatistics(Statistics& s)
         {
             sumTW += c->getTW();
             sumTS += c->getTS();
+            if (c->wasRescheduled()) nRescheduled++;
             int kind = c->getDistance() > 0 ? 2 : c->isCombo() ? 1 : c->getVIPLevel() > 0 ? 0 : 3;
             kindCount[kind]++;
             kindWait[kind] += c->getTW();
-            if (k == 0)                              // finished cars only
+            if (k == 0 && !c->isCombo())             // finished cars that have a sequence (SS / FS)
             {
                 if (c->getSeqType() == FS) { nFS++; waitFS += c->getTW(); }
                 else                       { nSS++; waitSS += c->getTW(); }
@@ -805,7 +829,14 @@ void Center::computeStatistics(Statistics& s)
     s.avgTW = (double)sumTW / totalCars;
     s.avgTS = (double)sumTS / totalCars;
     s.waitServiceRatio = s.avgTS > 0 ?(s.avgTW / s.avgTS)*100 : 0;
-    s.cancelRate = (Cancelled_cars.GetCount() / totalCars) * 100;
+    s.cancelRate = 100.0 * Cancelled_cars.GetCount() / totalCars;      // 100.0 first: no integer division
+    s.rescheduleRate = 100.0 * nRescheduled / totalCars;
+
+    // utilization = busy bay-timesteps / available bay-timesteps
+    s.utilDB = 100.0 * busyDB / ((double)numDB * timestep);
+    s.utilMB = 100.0 * busyMB / ((double)numMB * timestep);
+    s.utilEB = 100.0 * busyEB / ((double)numEB * timestep);
+    s.utilWB = 100.0 * busyWB / ((double)numWB * washCapacity * timestep);
     s.fsAvgWT = nFS > 0 ? (double)waitFS / nFS : 0;
     s.ssAvgWT = nSS > 0 ? (double)waitSS / nSS : 0;
     s.latencyReduction = (s.ssAvgWT > 0 && nFS > 0) ? 100.0 * (s.ssAvgWT - s.fsAvgWT) / s.ssAvgWT : 0;
