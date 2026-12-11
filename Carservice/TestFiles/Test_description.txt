@@ -18,8 +18,8 @@ Input file format:
     line 4:  M                        number of cars
     then M lines:  VT CID PT DD       arrival time, car ID, appointment time, diagnosis duration
 The files are sorted by VT. The services of the cars are NOT in the file: the diagnosis unit
-gives every car a random list of services, so two runs of the same file give slightly different
-waiting times (the number of cars and the end of the simulation are always the same).
+gives every car a random list of services, so two runs of the same file give different waiting
+times, cancellations and total simulation time (the number of cars is always the same).
 
 Car types in the files (VT = arrival time, PT = appointment time):
     early    VT < PT   (waits in ERLY)
@@ -31,8 +31,8 @@ FILE      CARS   BAYS (DU MU EU WU, cap)   Pcancel Presc   SCENARIO
 -------------------------------------------------------------------------------------------
 input1    100    3 3 3 2, cap 3              5       5      BASIC / NORMAL DAY
                  A balanced mix: about 30% early, 30% late and 40% on-time cars, arrivals
-                 spread over 150 timesteps, plenty of bays. Few cancellations and few
-                 reschedules. Checks the normal flow IDLE -> ERLY/LATE/REDY -> DIAG -> WAIT ->
+                 spread over 150 timesteps, plenty of bays. Low Pcancel and Presc
+                 (5 each). Checks the normal flow IDLE -> ERLY/LATE/REDY -> DIAG -> WAIT ->
                  SERV -> FNSH, the ERLY and LATE rules and the output file format.
 
 input2    150    2 2 2 1, cap 2             10      10      FEW BAYS

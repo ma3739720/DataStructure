@@ -23,6 +23,8 @@ class Center;
 
 class InputReader
 {
+    static const int MAX_CARS = 5000;   // largest number of cars accepted from a file
+
 public:
     // Reads the file and fills the Center (configure() + one loadCar() per car line).
     // Returns true if everything was read. If not, it returns false and writes the reason

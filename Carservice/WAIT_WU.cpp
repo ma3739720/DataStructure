@@ -42,7 +42,7 @@ void WAIT_WU::print(std::ostream& out)
 	{
 		Car* c;
 		this->dequeue(c);
-		out << "[C" << c->getID() << ", " << c->getServiceTimeFor(SVC_WU) << "] ";
+		out << "[C" << c->getID() << ", " << c->getNextServiceTimeFor(SVC_WU) << "] ";
 		this->enqueue(c);
 	}
 	out << std::endl;

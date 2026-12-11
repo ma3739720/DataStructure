@@ -31,7 +31,6 @@
     <ClInclude Include="ERLY_List.h" />
     <ClInclude Include="IDLE_List.h" />
     <ClInclude Include="Late_List.h" />
-    <ClInclude Include="ListPrinters.h" />
     <ClInclude Include="Node.h" />
     <ClInclude Include="PriNode.h" />
     <ClInclude Include="PriQueue.h" />

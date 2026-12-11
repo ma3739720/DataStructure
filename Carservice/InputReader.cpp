@@ -2,8 +2,6 @@
 #include "Center.h"
 #include <cstdio>
 
-static const int MAX_CARS = 5000;
-
 // Writes the reason of a failure in the caller's buffer.
 static bool fail(char* errorMsg, int msgSize, const char* text, int number = 0)
 {

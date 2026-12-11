@@ -1,1 +1,0 @@
-The simulation did not run: Cannot open the input file 'input2.txt'.

@@ -173,6 +173,26 @@ public:
         return found;
     }
 
+    // used by WAIT_xx::print(): duration of the first remaining service of this type
+    // (the one takeService() will pick)
+    int getNextServiceTimeFor(ServiceType t)
+    {
+        int dur = 0;
+        bool found = false;
+        for (int i = 0; i < serviceCount; i++)
+        {
+            Service* s;
+            services.dequeue(s);
+            if (!found && s->type == t)
+            {
+                found = true;
+                dur = s->duration;
+            }
+            services.enqueue(s);
+        }
+        return dur;
+    }
+
     // used by WAIT_xx::GetTotalServiceTime()
     int getServiceTimeFor(ServiceType t)
     {

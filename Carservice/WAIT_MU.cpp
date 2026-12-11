@@ -42,7 +42,7 @@ void WAIT_MU::print(std::ostream& out)
 	{
 		Car* c;
 		this->dequeue(c);
-		out << "[C" << c->getID() << ", " << c->getServiceTimeFor(SVC_MU) << "] ";
+		out << "[C" << c->getID() << ", " << c->getNextServiceTimeFor(SVC_MU) << "] ";
 		this->enqueue(c);
 	}
 	out << std::endl;

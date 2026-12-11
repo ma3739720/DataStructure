@@ -63,9 +63,6 @@
     <ClInclude Include="Center.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="ListPrinters.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="Car.h">
       <Filter>Header Files</Filter>
     </ClInclude>
