@@ -31,11 +31,10 @@ enum InterfaceMode { INTERACTIVE_MODE = 1, SILENT_MODE = 2 };
 class UI
 {
     // Prints one title line such as "=========== IDLE Cars [CarID, VT, PT] ===========".
-    // fill is '=' for the big sections and '-' for the small ones (as drawn in the doc).
     static void header(ostream& out, const char* title, char fill);
 
 public:
-    // ---- reading from the user (Phase 2) ----
+    // ---- reading from the user ----
     // The UI only ASKS for the mode and for the file names. It does NOT open or read the files:
     // that is the job of InputReader and OutputWriter.
     InterfaceMode readMode();                                   // asks until the user types 1 or 2
@@ -48,8 +47,8 @@ public:
     void printMessage(const char* text);                        // any other single line
 
 
-    // ---- printing: step 2.11 of the simulation ----
-    // Prints the whole screen of one timestep (all the lists of the document).
+    // ---- printing ----
+    // Prints the whole screen of one timestep.
     void printAll(int timestep,
         IDLE_List& idle, ERLY_List& erly, LATE_List& late, REDY_List& redy,
         LinkedQueue<DiagBay*>& freeDiag, priQueue<Car*>& diagCars,

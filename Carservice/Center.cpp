@@ -4,15 +4,14 @@
 #include "UI.h"
 
 // true with probability pct %.   rand() % 100 is a number from 0 to 99, so "< pct" is true
-// pct times out of 100. The document uses probabilities in many steps (Pcancel, Presc ...),
-// so this one helper is used everywhere instead of repeating the expression.
+// ashn fe kaza mara ayzen feha prob
 static bool chance(int pct) { return rand() % 100 < pct; }
 
 // ------------------------------------------------------------
 // The constructor creates the bays and the rescue vans. The cars are created later:
-//   - Phase 2: loadCar() is called by the input reader for every line of the file
+//   - loadCar() is called by the input reader for every line of the file
 //   - random mode: simulate(numCars, ...) calls generateCars()
-// Pcancel / Presc start with the Phase 1 values; configure() replaces them with the file values.
+
 Center::Center() : timestep(1), totalCars(0), numVIP(0), numCombo(0), numRemote(0)
 {
     Pcancel = 20;
@@ -26,8 +25,7 @@ Center::Center() : timestep(1), totalCars(0), numVIP(0), numCombo(0), numRemote(
     createRescueUnits();
 }
 
-// Every car and every bay is deleted exactly once here (the "share, move, don't copy" rule:
-// there is exactly ONE object per car, so exactly one delete).
+// Every car and every bay is deleted exactly once 
 // At the end of a normal run all cars are in FNSH / CNCL and all bays are in the free lists,
 // but the loops below also work if the program is stopped in the middle of the simulation:
 // they empty EVERY list that can hold a car.
@@ -89,9 +87,6 @@ void Center::createRescueUnits()
     for (int i = 1; i <= N_RB; i++) Free_RB_List.enqueue(new RescueBay(i, 10 * i));
 }
 
-// ------------------------------------------------------------
-//  PHASE 2: loading the scenario from the input file (called by Member 4's reader)
-// ------------------------------------------------------------
 
 // Lines 1-3 of the input file:  N_DU N_MU N_EU N_WU  /  WB_Cap  /  Pcancel Presc
 // The bays made by the constructor (default sizes) are deleted and made again with the file values.
@@ -147,10 +142,7 @@ void Center::generateServices(Car* c)
         c->addService((ServiceType)(rand() % 3), 1 + rand() % 5);   // random type, duration 1 .. 5
 }
 
-// Random IDLE cars (random mode, used when there is no input file).
-// InsertCar keeps the IDLE list sorted by VT even though VT is random.
-// (The document says the list is loaded from a file sorted by VT; here we create the cars
-// in random order and let InsertCar do the sorting.)
+
 void Center::generateCars(int n)
 {
     numVIP = numCombo = numRemote = 0;
@@ -285,12 +277,9 @@ void Center::sendToRandomWait(Car* c)
     }
 }
 
-// ------------------------------------------------------------
-//  The simulation steps
-//  They are called in this order by run(), once per timestep.
-// ------------------------------------------------------------
 
-// ===== MEMBER 1: the arrival rules =========================================
+
+// =====  the arrival rules =========================================
 
 // 1. IDLE check: every car whose arrival time VT has come leaves IDLE.
 //      VT <  PT  -> ERLY   (early, sorted by PT)
@@ -391,7 +380,7 @@ void Center::step_LateToRedy()
     if (LATE_cars.isEmpty()) onTimeSinceLate = 0;   // nobody is waiting, so there is nothing to count
 }
 
-// ===== MEMBER 3: cancellation and rescheduling (Member 1 only calls them) =========
+// ===== cancellation and rescheduling (Member 1 only calls them) =========
 
 // LATE cancellation: with probability Pcancel, a RANDOM late car (not only the first one)
 // leaves: status CNCL, CT = FT = current timestep (cancelCar does it).
@@ -424,7 +413,7 @@ void Center::step_RescheduleEarly()
     IDLE_cars.InsertCar(c);                      // keeps IDLE sorted by VT
 }
 
-// ===== MEMBER 2: diagnosis and service ===========================================
+// ===== diagnosis and service ===========================================
 
 // Every free diagnosis bay takes one car from REDY. Diagnosis lasts DD timesteps (read from the
 // input file for every car). The loop ends when there is no free bay or no ready car.

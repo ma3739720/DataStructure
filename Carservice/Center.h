@@ -3,7 +3,7 @@
 
 //
 //  WHAT IT IS
-//    The "maestro" class of the project . It OWNS every list and every bay,
+//    It OWNS every list and every bay,
 //    and it runs the Phase 1 random simulation, one timestep after another.
 //
 //  KEY RULES THE CODE FOLLOWS
@@ -157,7 +157,7 @@ public:
     void generateServices(Car* c);
     void step_RescheduleEarly();
 
-    // ---- for the output file (Member 4) ----
+    // ---- for the output file  ----
     // Puts every finished and cancelled car in 'out', with the finish timestep as the priority,
     // so that dequeuing gives the cars in DESCENDING order of FT. The stacks are not changed.
     void collectResults(priQueue<Car*>& out);
