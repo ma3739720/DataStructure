@@ -1,7 +1,7 @@
 #pragma once
 #include <iostream>
 using namespace std;   
-#include <cstdlib>          // rand()
+#include <cstdlib>
 #include "PriQueue.h"       
 #include "Car.h"
 
@@ -20,15 +20,13 @@ public:
         return GetCount();
     }
 
-    // Remove and return a RANDOM car (not just the top one). Returns nullptr if empty.
-    // Used by the early-appointment rescheduling (Presc). The other cars are untouched. O(n)
     Car* RemoveRandomCar()
     {
         int n = getCount();
         if (n == 0)
             return nullptr;
 
-        int k = rand() % n;                // index of the car to remove
+        int k = rand() % n;
 
         priNode<Car*>* prev = nullptr;
         priNode<Car*>* cur = head;
@@ -38,26 +36,25 @@ public:
             cur = cur->getNext();
         }
 
-        if (prev == nullptr)                    // removing the first node
+        if (prev == nullptr)
             head = cur->getNext();
         else
             prev->setNext(cur->getNext());
 
         int pri;
         Car* chosen = cur->getItem(pri);
-        count--;                                // node removed by hand, keep the counter right
-        delete cur;                            // frees the node only, not the car
+        count--;
+        delete cur;
         return chosen;
     }
 
-    // Prints: "<n> ERLY: [C33, 75, 82] [C16, 70, 84] ..."  (prints ALL cars, in PT order)
     void Print(ostream& out =cout) const
     {
         out << getCount() << " ERLY: ";
 
         int pri;
         for (priNode<Car*>* p = head; p; p = p->getNext())
-            out << p->getItem(pri) << " ";      // uses operator<<(ostream&, const Car*)
+            out << p->getItem(pri) << " ";
         out << "\n";
     }
 };

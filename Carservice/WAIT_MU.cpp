@@ -23,13 +23,13 @@ int WAIT_MU::getSize()
 int WAIT_MU::getTotalServiceTime()
 {
 	int sum = 0;
-	int n = getSize();                  // call once, not in the loop condition
+	int n = getSize();
 	for (int i = 0; i < n; i++)
 	{
 		Car* c;
 		this->dequeue(c);
 		sum += c->getServiceTimeFor(SVC_MU);
-		this->enqueue(c);               // rotates the queue; after n steps the order is restored
+		this->enqueue(c);
 	}
 	return sum;
 }

@@ -3,14 +3,8 @@
 #include <ctime>
 #include "UI.h"
 
-// true with probability pct %.   rand() % 100 is a number from 0 to 99, so "< pct" is true
-// ashn fe kaza mara ayzen feha prob
 static bool chance(int pct) { return rand() % 100 < pct; }
 
-// ------------------------------------------------------------
-// The constructor creates the bays and the rescue vans. The cars are created later:
-//   - loadCar() is called by the input reader for every line of the file
-//   - random mode: simulate(numCars, ...) calls generateCars()
 
 Center::Center() : timestep(1), totalCars(0), numVIP(0), numCombo(0), numRemote(0)
 {
@@ -25,23 +19,15 @@ Center::Center() : timestep(1), totalCars(0), numVIP(0), numCombo(0), numRemote(
     createRescueUnits();
 }
 
-// Every car and every bay is deleted exactly once 
-// At the end of a normal run all cars are in FNSH / CNCL and all bays are in the free lists,
-// but the loops below also work if the program is stopped in the middle of the simulation:
-// they empty EVERY list that can hold a car.
 Center::~Center()
 {
     Car* c;
     int pri;
 
-    // Cars still holding a bay: the bay is NOT in any free list while it is busy, so it must be
-    // deleted together with the car or it would leak.
-    // (a combo car holds two bays, a rescued car holds its van)
     while (DIAG_Cars.dequeue(c, pri)) { delete c->getAssignedBay(); delete c->getAssignedBay2(); delete c; }
     while (InServ_cars.dequeue(c, pri)) { delete c->getAssignedBay(); delete c->getAssignedBay2(); delete c; }
     while (RESC_Cars.dequeue(c, pri)) { delete c->getAssignedBay(); delete c; }
 
-    // bonus lists
     while (VIP_REDY.dequeue(c, pri))    delete c;
     while (VIP_WaitMU.dequeue(c, pri))  delete c;
     while (VIP_WaitEU.dequeue(c, pri))  delete c;
@@ -51,7 +37,6 @@ Center::~Center()
     RescueBay* rb;
     while (Free_RB_List.dequeue(rb))    delete rb;
 
-    // all the other lists that hold cars
     while (IDLE_cars.dequeue(c))        delete c;
     while (ERLY_cars.dequeue(c, pri))   delete c;
     while (LATE_cars.dequeue(c))        delete c;
@@ -62,7 +47,6 @@ Center::~Center()
     while (Cancelled_cars.pop(c))       delete c;
     while (Finished_cars.pop(c))        delete c;
 
-    // the free bays
     DiagBay* d; MechBay* m; ElecBay* e; WashBay* w;
     while (Free_D_List.dequeue(d))  delete d;
     while (Free_MU_List.dequeue(m)) delete m;
@@ -70,9 +54,6 @@ Center::~Center()
     while (Free_WU_List.dequeue(w)) delete w;
 }
 
-// ------------------------------------------------------------
-// Bays: all of them start free, so they all go to their free list.
-// Each bay is created ONCE here and then only its pointer moves between the lists.
 void Center::createBays()
 {
     for (int i = 1; i <= N_DU; i++) Free_D_List.enqueue(new DiagBay(i));
@@ -81,16 +62,12 @@ void Center::createBays()
     for (int i = 1; i <= N_WU; i++) Free_WU_List.enqueue(new WashBay(i, WB_CAP));
 }
 
-// BONUS: the rescue vans. Van i drives 10 * i km per timestep (van 1 = 10, van 2 = 20).
 void Center::createRescueUnits()
 {
     for (int i = 1; i <= N_RB; i++) Free_RB_List.enqueue(new RescueBay(i, 10 * i));
 }
 
 
-// Lines 1-3 of the input file:  N_DU N_MU N_EU N_WU  /  WB_Cap  /  Pcancel Presc
-// The bays made by the constructor (default sizes) are deleted and made again with the file values.
-// Call this BEFORE loadCar() and before simulating.
 void Center::configure(int nDU, int nMU, int nEU, int nWU, int washCap, int pcancel, int presc)
 {
     DiagBay* d; MechBay* m; ElecBay* e; WashBay* w;
@@ -110,9 +87,6 @@ void Center::configure(int nDU, int nMU, int nEU, int nWU, int washCap, int pcan
     washCapacity = washCap;
 }
 
-// One car line of the input file:  VT CID PT DD.
-// The car starts in IDLE. Its services are NOT known yet: the diagnosis unit assigns them
-// at random when the diagnosis ends (see generateServices). InsertCar keeps IDLE sorted by VT.
 void Center::loadCar(int cid, int pt, int vt, int dd)
 {
     Car* c = new Car(cid, pt, vt, dd);
@@ -120,8 +94,6 @@ void Center::loadCar(int cid, int pt, int vt, int dd)
     totalCars++;
 }
 
-// BONUS: a car line with a type. A remote car, a combo car or a VIP car is marked here, then it
-// starts in IDLE like every other car (step_IdleToLists sends it to its own list when its VT comes).
 void Center::loadCar(int cid, int pt, int vt, int dd, int vipLevel, bool combo, int distanceKM)
 {
     Car* c = new Car(cid, pt, vt, dd);
@@ -132,14 +104,12 @@ void Center::loadCar(int cid, int pt, int vt, int dd, int vipLevel, bool combo, 
     totalCars++;
 }
 
-// The diagnosis unit gives the car a RANDOM set of services and decides SS or FS.
-// Called once, when the diagnosis of the car ends.
 void Center::generateServices(Car* c)
 {
-    c->setSeqType(rand() % 2 ? FS : SS);         // strict or flexible sequence, 50% each
-    int nServices = 1 + rand() % 3;              // 1 to 3 services
+    c->setSeqType(rand() % 2 ? FS : SS);
+    int nServices = 1 + rand() % 3;
     for (int s = 0; s < nServices; s++)
-        c->addService((ServiceType)(rand() % 3), 1 + rand() % 5);   // random type, duration 1 .. 5
+        c->addService((ServiceType)(rand() % 3), 1 + rand() % 5);
 }
 
 
@@ -148,57 +118,46 @@ void Center::generateCars(int n)
     numVIP = numCombo = numRemote = 0;
     for (int i = 1; i <= n; i++)
     {
-        int vt = 1 + rand() % 2000;                  // arrival time: 1 .. 2000
+        int vt = 1 + rand() % 2000;
 
 
-        // What kind of car is this?
-        // kind 0..9 = remote, 10..19 = combo, 20..29 = VIP, the rest = normal car
         int kind = rand() % 100;
         bool remote = kind < PCT_REMOTE;
         bool combo = !remote && kind < PCT_REMOTE + PCT_COMBO;
         bool vip = !remote && !combo && kind < PCT_REMOTE + PCT_COMBO + PCT_VIP;
 
-        int pt = vt + rand() % 41 - 20;          // appointment time: -20 .. +20 around VT
+        int pt = vt + rand() % 41 - 20;
         if (pt < 1) pt = 1;
-        if (remote) pt = vt;                     // a remote car asks for help when it needs it: VT = PT
-        Car* c = new Car(i, pt, vt, DIAG_TIME);  // the only place where a random car is created
-        c->setSeqType(rand() % 2 ? FS : SS);     // strict or flexible sequence, 50% each
+        if (remote) pt = vt;
+        Car* c = new Car(i, pt, vt, DIAG_TIME);
+        c->setSeqType(rand() % 2 ? FS : SS);
 
-        if (remote) { c->setDistance(5 + rand() % (MAX_DISTANCE - 4)); numRemote++; }   // 5 .. 60 km
+        if (remote) { c->setDistance(5 + rand() % (MAX_DISTANCE - 4)); numRemote++; }
         if (combo) { c->setCombo(true);                               numCombo++; }
         if (vip) { c->setVIPLevel(1 + rand() % 3);                  numVIP++; }
 
-        if (!combo)                              // a combo car has no service list: one combined service
+        if (!combo)
         {
-            int nServices = 1 + rand() % 3;      // 1 to 3 services
+            int nServices = 1 + rand() % 3;
             for (int s = 0; s < nServices; s++)
-                c->addService((ServiceType)(rand() % 3), 1 + rand() % 5);   // random type, duration 1 .. 5
+                c->addService((ServiceType)(rand() % 3), 1 + rand() % 5);
         }
 
         IDLE_cars.InsertCar(c);
     }
-    totalCars = n;       // remembered for the "no car lost" check and for the stop condition
+    totalCars = n;
 }
 
-// ------------------------------------------------------------
-//  Moving cars to their final lists / out of bays
-// ------------------------------------------------------------
 
-// A cancelled car: status CNCL, remember WHEN, and push it on the CNCL stack.
-// TW = CT - VT - TS (the formula FT = VT + TW + TS with FT = CT). It is written here, in ONE
-// place, so every way of cancelling gives the same result. Only the missing part is added,
-// so calling it twice would not count the waiting time twice.
 void Center::cancelCar(Car* c)
 {
     c->setStatus(CNCL);
-    c->setCancelTime(timestep);                  // FT = CT for a cancelled car
+    c->setCancelTime(timestep);
     c->addWaitTime(timestep - c->getVT() - c->getTS() - c->getTW());
     if (!Cancelled_cars.push(c))
-        std::cout << "ERROR: Cancelled_cars stack is full!\n";   // the lab stack has a fixed size
+        std::cout << "ERROR: Cancelled_cars stack is full!\n";
 }
 
-// A finished car: status FNSH, remember WHEN, and push it on the FNSH stack.
-// TW = FT - VT - TS, so that FT = VT + TW + TS.
 void Center::finishCar(Car* c)
 {
     c->setStatus(FNSH);
@@ -208,8 +167,6 @@ void Center::finishCar(Car* c)
         std::cout << "ERROR: Finished_cars stack is full!\n";
 }
 
-// One bay becomes available again: it goes back to the free list of its own type.
-// dynamic_cast finds out which kind of bay the Bay* really is.
 void Center::releaseOne(Bay* b)
 {
     if (!b) return;
@@ -220,16 +177,12 @@ void Center::releaseOne(Bay* b)
     else if (RescueBay* r = dynamic_cast<RescueBay*>(b)) { r->release(); Free_RB_List.enqueue(r); }
     else if (WashBay* w = dynamic_cast<WashBay*>(b))
     {
-        // A wash bay holds several cars: it stays in the free list while it has room, so it must
-        // go back ONLY if it was full (otherwise it would be in the list twice).
-        bool wasFull = !w->isFree();     // a full wash bay is not in the free list
+        bool wasFull = !w->isFree();
         w->release();
         if (wasFull) Free_WU_List.enqueue(w);
     }
 }
 
-// The car leaves the bay(s) it points to. A combo car points to two bays (MB + EB).
-// The car's pointers are cleared FIRST so it never points to a bay it no longer owns.
 void Center::releaseBay(Car* c)
 {
     Bay* b = c->getAssignedBay();
@@ -237,7 +190,6 @@ void Center::releaseBay(Car* c)
     c->setAssignedBay(nullptr);
     c->setAssignedBay2(nullptr);
 
-    // add the time the car spent in each bay to that unit (rescue vans are not counted)
     int spent = timestep - c->getBayEntryTime();
     Bay* used[2] = { b, b2 };
     for (int i = 0; i < 2; i++)
@@ -251,15 +203,12 @@ void Center::releaseBay(Car* c)
     releaseOne(b2);
 }
 
-// The car waits for its next service. In the normal case the list is chosen at random
-// BONUS: a combo car goes to WaitCombo, and a VIP car goes to the VIP list of the same type
-// (a priority queue: higher VIP level first, then the car that entered earlier).
 void Center::sendToRandomWait(Car* c)
 {
     c->setStatus(WAIT);
     if (c->isCombo()) { WaitCombo.enqueue(c); return; }
 
-    int type = rand() % 3;                       // 0 = MB, 1 = EB, 2 = WB
+    int type = rand() % 3;
     if (c->getVIPLevel() > 0)
     {
         int p = vipPriority(c->getVIPLevel(), timestep);
@@ -279,15 +228,7 @@ void Center::sendToRandomWait(Car* c)
 
 
 
-// =====  the arrival rules =========================================
 
-// 1. IDLE check: every car whose arrival time VT has come leaves IDLE.
-//      VT <  PT  -> ERLY   (early, sorted by PT)
-//      VT >  PT  -> LATE   (late, in arrival order)
-//      VT == PT  -> REDY   (on time)
-//    IDLE is sorted by VT, so only the front has to be looked at.
-//    ("<=" instead of "==": a car can never get stuck in IDLE if its VT was somehow missed.)
-//    BONUS: a remote car waits for a rescue van, and a VIP car goes straight to the VIP ready list.
 void Center::step_IdleToLists()
 {
     Car* c;
@@ -295,13 +236,13 @@ void Center::step_IdleToLists()
     {
         IDLE_cars.dequeue(c);
 
-        if (c->getDistance() > 0)                // BONUS: remote car
+        if (c->getDistance() > 0)
         {
             c->setStatus(RMOT);
             RMOT_cars.enqueue(c);
             continue;
         }
-        if (c->getVIPLevel() > 0)                // BONUS: VIP car
+        if (c->getVIPLevel() > 0)
         {
             c->setStatus(REDY);
             VIP_REDY.enqueue(c, vipPriority(c->getVIPLevel(), timestep));
@@ -311,11 +252,11 @@ void Center::step_IdleToLists()
         if (c->getVT() < c->getPT())
         {
             c->setStatus(ERLY);
-            ERLY_cars.InsertCar(c);              // sorted by PT
+            ERLY_cars.InsertCar(c);
         }
         else if (c->getVT() > c->getPT())
         {
-            if (LATE_cars.isEmpty()) onTimeSinceLate = 0;   // this late car starts counting from now
+            if (LATE_cars.isEmpty()) onTimeSinceLate = 0;
             c->setStatus(LATE);
             LATE_cars.enqueue(c);
         }
@@ -323,17 +264,12 @@ void Center::step_IdleToLists()
         {
             c->setStatus(REDY);
             REDY_cars.enqueue(c);
-            onTimeArrived++;                     // used by the ERLY rule
-            onTimeSinceLate++;                   // used by the LATE rule
+            onTimeArrived++;
+            onTimeSinceLate++;
         }
     }
 }
 
-// 2. ERLY -> REDY
-//    a) an early car cannot enter REDY before its appointment time: it moves when PT <= timestep
-//       (ERLY is sorted by PT, so only the front has to be looked at)
-//    b) BUT if REDY is empty AND no on-time car arrived at this timestep, up to 3 cars from the
-//       top of ERLY move to REDY (so the diagnosis units do not stay idle)
 void Center::step_ErlyToRedy()
 {
     Car* c; int pri;
@@ -343,7 +279,7 @@ void Center::step_ErlyToRedy()
         ERLY_cars.dequeue(c, pri);
         c->setStatus(REDY);
         REDY_cars.enqueue(c);
-        onTimeArrived++;                         // it arrives on time, at its appointment time
+        onTimeArrived++;
         onTimeSinceLate++;
     }
 
@@ -357,14 +293,6 @@ void Center::step_ErlyToRedy()
     }
 }
 
-// 3. LATE -> REDY
-//    A late car must wait for 3 on-time cars to enter REDY before it moves to REDY.
-//    At most 2 late cars move in one timestep, the others wait for the next one.
-//    onTimeSinceLate counts the on-time cars that entered REDY while late cars were waiting:
-//    every 3 of them release the car at the front of LATE.
-//    SPECIAL CASE: when IDLE and ERLY are both empty, no on-time car can arrive any more, so the
-//    late cars would wait for ever (the simulation would never end). They are released anyway
-//    (still at most 2 per timestep).
 void Center::step_LateToRedy()
 {
     Car* c;
@@ -377,24 +305,17 @@ void Center::step_LateToRedy()
         if (onTimeSinceLate >= 3) onTimeSinceLate -= 3;
         moved++;
     }
-    if (LATE_cars.isEmpty()) onTimeSinceLate = 0;   // nobody is waiting, so there is nothing to count
+    if (LATE_cars.isEmpty()) onTimeSinceLate = 0;
 }
 
-// ===== cancellation and rescheduling (Member 1 only calls them) =========
 
-// LATE cancellation: with probability Pcancel, a RANDOM late car (not only the first one)
-// leaves: status CNCL, CT = FT = current timestep (cancelCar does it).
 void Center::step_CancelLate()
 {
     if (LATE_cars.isEmpty() || !chance(Pcancel)) return;
-    Car* victim = LATE_cars.CancelRandomCar();   // only takes the car out of LATE
+    Car* victim = LATE_cars.CancelRandomCar();
     if (victim) cancelCar(victim);
 }
 
-// ERLY rescheduling: with probability Presc, a RANDOM early car moves its appointment:
-//   PT_new > PT_old  and  VT_new > current timestep, and the car goes back to IDLE (sorted by VT).
-// This runs AFTER step_ErlyToRedy, so every car still in ERLY has PT > timestep.
-// VT_new is chosen between timestep + 1 and PT_new, so the car is still early or on time.
 void Center::step_RescheduleEarly()
 {
     if (ERLY_cars.isEmpty() || !chance(Presc)) return;
@@ -402,21 +323,18 @@ void Center::step_RescheduleEarly()
     if (!c) return;
 
     int newPT = c->getPT() + 1 + rand() % 20;
-    int span = newPT - timestep;                 // >= 1
+    int span = newPT - timestep;
     if (span < 1) span = 1;
     int newVT = timestep + 1 + rand() % span;
 
     c->setRescheduled();
     c->setPT(newPT);
     c->setVT(newVT);
-    c->setStatus(IDLE);                          // it has not arrived yet
-    IDLE_cars.InsertCar(c);                      // keeps IDLE sorted by VT
+    c->setStatus(IDLE);
+    IDLE_cars.InsertCar(c);
 }
 
-// ===== diagnosis and service ===========================================
 
-// Every free diagnosis bay takes one car from REDY. Diagnosis lasts DD timesteps (read from the
-// input file for every car). The loop ends when there is no free bay or no ready car.
 void Center::step_RedyToDiag()
 {
     while (!Free_D_List.isEmpty() && (!VIP_REDY.isEmpty() || !REDY_cars.isEmpty()))
@@ -424,51 +342,36 @@ void Center::step_RedyToDiag()
         DiagBay* d; Car* c = nullptr;
         Free_D_List.dequeue(d);
         int pri;
-        if (!VIP_REDY.isEmpty()) VIP_REDY.dequeue(c, pri);   // VIP cars are picked first
+        if (!VIP_REDY.isEmpty()) VIP_REDY.dequeue(c, pri);
         else                     REDY_cars.dequeue(c);
 
-        d->occupy();                             // the bay is busy now (it is no longer in the free list)
-        c->setAssignedBay(d);                    // the car points to its bay
+        d->occupy();
+        c->setAssignedBay(d);
         c->setStatus(DIAG);
         c->setBayEntryTime(timestep);
-        // The finish time is negative because the priQueue serves the HIGHEST number first:
-        // the car that finishes earliest has the biggest (least negative) number.
-        DIAG_Cars.enqueue(c, -(timestep + c->getDD()));   // salma: earliest finish = highest priority
+        DIAG_Cars.enqueue(c, -(timestep + c->getDD()));
     }
 }
 
-// Cars that finished diagnosis. The diagnosis unit assigns their services (at random) and their
-// bay becomes free again. Then, with probability Pcancel, the car cancels (it cannot afford the
-// services); the others go to the WAIT list of their next service.
-// Only the FRONT of the priority queue is looked at w the cars are sorted by finish
-// time, so as soon as the front car is not finished, none of the others are.
 void Center::step_DiagToWait()
 {
     Car* c; int pri;
-    while (DIAG_Cars.peek(c, pri) && -pri <= timestep)   // -pri = the finish time again
+    while (DIAG_Cars.peek(c, pri) && -pri <= timestep)
     {
         DIAG_Cars.dequeue(c, pri);
         releaseBay(c);
 
         if (!c->isCombo() && !c->hasMoreServices())
-            generateServices(c);                 // (random mode: the services already exist)
+            generateServices(c);
 
         if (chance(Pcancel))
-            cancelCar(c);                        // CT = FT = now, TW is set inside cancelCar
+            cancelCar(c);
         else
-            sendToWaitList(c);                   // salma: SS / FS routing
+            sendToWaitList(c);
     }
 }
 
-// ------------------------------------------------------------
-// salma new two functions for step 2.8 and 2.9
-// ------------------------------------------------------------
 
-// Choose the WAIT list for the car's next service.
-//   SS: the list of the FIRST service in its sequence.
-//   FS: among the service types the car still needs, the list with the smallest total
-//       service time of the cars already waiting in it.
-// Combo and VIP cars keep the same special lists as before.
 void Center::sendToWaitList(Car* c)
 {
     c->setStatus(WAIT);
@@ -478,7 +381,7 @@ void Center::sendToWaitList(Car* c)
     int dur;
     if (c->getSeqType() == SS)
     {
-        if (!c->peekNextService(type, dur)) { finishCar(c); return; }   // no service left
+        if (!c->peekNextService(type, dur)) { finishCar(c); return; }
     }
     else
     {
@@ -491,10 +394,10 @@ void Center::sendToWaitList(Car* c)
                 : WaitWU.getTotalServiceTime();
             if (best == -1 || total < best) { best = total; type = (ServiceType)t; }
         }
-        if (best == -1) { finishCar(c); return; }                       // no service left
+        if (best == -1) { finishCar(c); return; }
     }
 
-    if (c->getVIPLevel() > 0)                    // bonus: VIP list of the same type
+    if (c->getVIPLevel() > 0)
     {
         int p = vipPriority(c->getVIPLevel(), timestep);
         if (type == SVC_MU)      VIP_WaitMU.enqueue(c, p);
@@ -507,32 +410,27 @@ void Center::sendToWaitList(Car* c)
     else                     WaitWU.enqueue(c);
 }
 
-// The car enters a service bay. The service ends after 'dur' timesteps.
 void Center::startService(Car* c, Bay* b, int dur)
 {
     c->setAssignedBay(b);
     c->setStatus(SERV);
     c->setBayEntryTime(timestep);
-    InServ_cars.enqueue(c, -(timestep + dur));   // earliest finish = highest priority
+    InServ_cars.enqueue(c, -(timestep + dur));
 }
 
-// Every free bay takes the first waiting car of its own type (FCFS; VIP list first).
-// The car's service of that type is removed from its list and lasts its own duration.
 void Center::step_WaitToServ()
 {
     Car* c = nullptr; int pri; int dur;
 
-    // Mechanical bays: every free MB takes the first waiting car (VIP list first, then FCFS)
     while (!Free_MU_List.isEmpty() && (!VIP_WaitMU.isEmpty() || !WaitMU.isEmpty()))
     {
         MechBay* m; Free_MU_List.dequeue(m);
         if (!VIP_WaitMU.isEmpty()) VIP_WaitMU.dequeue(c, pri); else WaitMU.dequeue(c);
-        c->takeService(SVC_MU, dur);             // removes this service from the car's list
+        c->takeService(SVC_MU, dur);
         m->occupy();
         startService(c, m, dur);
     }
 
-    // Electrical bays
     while (!Free_EU_List.isEmpty() && (!VIP_WaitEU.isEmpty() || !WaitEU.isEmpty()))
     {
         ElecBay* e; Free_EU_List.dequeue(e);
@@ -542,44 +440,36 @@ void Center::step_WaitToServ()
         startService(c, e, dur);
     }
 
-    // Wash bays: a bay holds many cars, so it stays in the free list while it has room
     while (!Free_WU_List.isEmpty() && (!VIP_WaitWU.isEmpty() || !WaitWU.isEmpty()))
     {
         WashBay* w; Free_WU_List.dequeue(w);
         if (!VIP_WaitWU.isEmpty()) VIP_WaitWU.dequeue(c, pri); else WaitWU.dequeue(c);
         c->takeService(SVC_WU, dur);
         w->occupy();
-        if (w->isFree()) Free_WU_List.enqueue(w);   // still has room: stays in the free list
+        if (w->isFree()) Free_WU_List.enqueue(w);
         startService(c, w, dur);
     }
 }
 
-// Cars that finished service. If it was the car's last service it is finished (FNSH),
-// otherwise it goes back to a WAIT list for its next service. Its bay becomes available again.
 void Center::step_ServToFinish()
 {
     Car* c; int pri;
-    while (InServ_cars.peek(c, pri) && -pri <= timestep)   // same "look at the front only" idea as step_DiagToWait
+    while (InServ_cars.peek(c, pri) && -pri <= timestep)
     {
         InServ_cars.dequeue(c, pri);
-        int dur = -pri - c->getBayEntryTime();   // finish time - entry time = real service duration
+        int dur = -pri - c->getBayEntryTime();
         c->addServiceTime(dur);
         releaseBay(c);
-        // a combo car has only one (combined) service, so it leaves when it is done
         if (c->isCombo() || !c->hasMoreServices())
-            finishCar(c);                        // FT = now, TW = FT - VT - TS is set inside finishCar
+            finishCar(c);
         else
-            sendToWaitList(c);                   // next service: SS / FS routing
+            sendToWaitList(c);
     }
 }
 
 
-// COMBO: the repair starts only when a Mechanical Bay AND an Electrical Bay are free at the
-// same timestep. The car takes both (it points to both) and leaves when the service ends.
-// This runs before the normal assignment of step_WaitToServ, so single-bay cars cannot starve it.
 void Center::step_Combo()
 {
-    // VIP cars have the highest priority: a combo car takes only bays the waiting VIP cars do not need
     while (!WaitCombo.isEmpty()
         && Free_MU_List.GetCount() > VIP_WaitMU.GetCount()
         && Free_EU_List.GetCount() > VIP_WaitEU.GetCount())
@@ -590,30 +480,26 @@ void Center::step_Combo()
         Free_EU_List.dequeue(e);
 
         m->occupy(); e->occupy();
-        c->setAssignedBay(m);                    // first bay
-        c->setAssignedBay2(e);                   // second bay: both are released together later
+        c->setAssignedBay(m);
+        c->setAssignedBay2(e);
         c->setStatus(SERV);
         c->setBayEntryTime(timestep);
         InServ_cars.enqueue(c, -(timestep + SERV_TIME));
     }
 }
 
-// RESCUE UNIT: a van that is back brings its car to the center. The car is then an ordinary
-// ready car (REDY). The van is free again.
 void Center::step_RescueReturn()
 {
     Car* c; int pri;
     while (RESC_Cars.peek(c, pri) && -pri <= timestep)
     {
         RESC_Cars.dequeue(c, pri);
-        releaseBay(c);                    // the van goes back to Free_RB_List
+        releaseBay(c);
         c->setStatus(REDY);
         REDY_cars.enqueue(c);
     }
 }
 
-// RESCUE UNIT: every free van leaves for the first waiting remote car. The van needs
-// ceil(distance / speed) timesteps to reach the car and the same time to come back with it.
 void Center::step_RescueDispatch()
 {
     while (!RMOT_cars.isEmpty() && !Free_RB_List.isEmpty())
@@ -622,16 +508,15 @@ void Center::step_RescueDispatch()
         RMOT_cars.dequeue(c);
         Free_RB_List.dequeue(rb);
 
-        int trip = 2 * travelTime(c->getDistance(), rb->getSpeed());   // there and back
+        int trip = 2 * travelTime(c->getDistance(), rb->getSpeed());
         rb->occupy();
-        c->setAssignedBay(rb);                   // the car points to the van that is fetching it
+        c->setAssignedBay(rb);
         c->setStatus(RESC);
         c->setBayEntryTime(timestep);
-        RESC_Cars.enqueue(c, -(timestep + trip));   // the car that is back first = highest priority
+        RESC_Cars.enqueue(c, -(timestep + trip));
     }
 }
 
-//  Counting and the "no car lost" self-check
 
 
 int Center::carsInSystem()
@@ -641,12 +526,9 @@ int Center::carsInSystem()
         + WaitMU.GetCount() + WaitEU.GetCount() + WaitWU.GetCount()
         + InServ_cars.GetCount() + Cancelled_cars.GetCount() + Finished_cars.GetCount()
         + VIP_REDY.GetCount() + VIP_WaitMU.GetCount() + VIP_WaitEU.GetCount() + VIP_WaitWU.GetCount()
-        + WaitCombo.GetCount() + RMOT_cars.GetCount() + RESC_Cars.GetCount();   // bonus lists
+        + WaitCombo.GetCount() + RMOT_cars.GetCount() + RESC_Cars.GetCount();
 }
 
-// Every car must be in exactly one list: the total never changes.
-// If a step ever lost or duplicated a car, the program stops with a message at once,
-// instead of giving a wrong result at the end.
 void Center::checkNoCarLost()
 {
     int n = carsInSystem();
@@ -659,52 +541,43 @@ void Center::checkNoCarLost()
     }
 }
 
-// ------------------------------------------------------------
-//  End condition: every car is in FNSH or CNCL
-// ------------------------------------------------------------
 bool Center::allDone()
 {
     return Finished_cars.GetCount() + Cancelled_cars.GetCount() == totalCars;
 }
 
-// ------------------------------------------------------------
-//  The simulation (Member 1): the main loop
-//  The cars are already in IDLE (loadCar for an input file, or generateCars in random mode).
-// ------------------------------------------------------------
 void Center::run(bool interactive)
 {
     UI ui;
-    const int MAX_STEPS = 100000;                // safety net: a stuck simulation must not run forever
+    const int MAX_STEPS = 100000;
 
     if (totalCars == 0)
     {
-        if (interactive) std::cout << "No cars to simulate.\n";   // the silent mode prints nothing else
+        if (interactive) std::cout << "No cars to simulate.\n";
         return;
     }
 
-    timestep = 1;                                // the counter starts at 1
+    timestep = 1;
     while (timestep <= MAX_STEPS)
     {
-        onTimeArrived = 0;                       // counted again in every timestep
+        onTimeArrived = 0;
 
-        step_IdleToLists();      // 1. IDLE -> ERLY / LATE / REDY (VT reached)
-        step_ErlyToRedy();       // 2. ERLY -> REDY (PT reached, or the "REDY is empty" rule)
-        step_LateToRedy();       // 3. LATE -> REDY (after 3 on-time cars, max 2 per step)
-        step_CancelLate();       // 4. Member 3: a random LATE car cancels   (probability Pcancel)
-        step_RescheduleEarly();  // 5. Member 3: a random ERLY car reschedules (probability Presc)
-        // first collect the finished work, so a bay freed now can be used in the same timestep
-        step_DiagToWait();       // 6. Member 2: diagnosis done -> WAIT list (or Pcancel -> CNCL)
-        step_ServToFinish();     // 7. Member 2: service done -> next WAIT list or FNSH
-        step_RescueReturn();     //    bonus: vans that are back
-        // then give the free bays and vans to the waiting cars
-        step_RedyToDiag();       // 8. Member 2: REDY -> free diagnosis bays
-        step_Combo();            //    bonus: combo cars (they need two bays at once)
-        step_WaitToServ();       // 9. Member 2: WAIT -> free service bays
-        step_RescueDispatch();   //    bonus: free vans leave for remote cars
+        step_IdleToLists();
+        step_ErlyToRedy();
+        step_LateToRedy();
+        step_CancelLate();
+        step_RescheduleEarly();
+        step_DiagToWait();
+        step_ServToFinish();
+        step_RescueReturn();
+        step_RedyToDiag();
+        step_Combo();
+        step_WaitToServ();
+        step_RescueDispatch();
 
-        checkNoCarLost();        // no car may disappear or appear
+        checkNoCarLost();
 
-        if (interactive)         // Member 4: print everything, then wait for a key
+        if (interactive)
         {
             ui.printAll(timestep, IDLE_cars, ERLY_cars, LATE_cars, REDY_cars,
                 Free_D_List, DIAG_Cars, WaitMU, WaitEU, WaitWU,
@@ -715,7 +588,7 @@ void Center::run(bool interactive)
             ui.waitForKey();
         }
 
-        if (allDone())                           // stop: all cars are in FNSH or CNCL
+        if (allDone())
             break;
         timestep++;
     }
@@ -725,7 +598,6 @@ void Center::run(bool interactive)
 
     if (!allDone())
     {
-        // The simulation did not end: some cars are stuck. This shows where they are.
         std::cout << "\nWARNING: stopped after " << MAX_STEPS << " timesteps, cars are stuck.\n"
             << "IDLE " << IDLE_cars.GetCount() << ", ERLY " << ERLY_cars.GetCount()
             << ", LATE " << LATE_cars.GetCount() << ", REDY " << REDY_cars.GetCount()
@@ -734,11 +606,7 @@ void Center::run(bool interactive)
             << ", SERV " << InServ_cars.GetCount() << "\n";
     }
 
-    // The statistics and the output file are NOT done here: the caller (main) calls
-    // computeStatistics(), collectResults() and OutputWriter after run() returns.
 
-    // The summary is shown only in the interactive mode. The silent mode must print
-    // nothing but its own two messages.
     if (interactive)
     {
         cout << "\n===== Simulation finished =====\n"
@@ -753,14 +621,7 @@ void Center::run(bool interactive)
     }
 }
 
-// ------------------------------------------------------------
-//  Results for the output file (Member 4)
-// ------------------------------------------------------------
 
-// Every finished or cancelled car goes into 'out' with its finish timestep as the priority.
-// The priQueue serves the HIGHEST number first, so the cars come out in DESCENDING order of FT.
-// The stacks only offer pop / push, so each stack is emptied into a temporary stack and then
-// filled again: the order of the cars in the stacks is the same as before.
 void Center::collectResults(priQueue<Car*>& out)
 {
     ArrayStack<Car*> temp;
@@ -773,10 +634,6 @@ void Center::collectResults(priQueue<Car*>& out)
     while (temp.pop(c))           Cancelled_cars.push(c);
 }
 
-// The statistics block. What can be computed from the cars is computed here:
-//  averages over ALL the cars (finished and cancelled)
-//  the cancellation rate
-//  FS and SS average waiting time, over the FINISHED cars
 
 void Center::computeStatistics(Statistics& s)
 {
@@ -789,15 +646,15 @@ void Center::computeStatistics(Statistics& s)
     int  nRescheduled = 0;
     int  nFS = 0, nSS = 0;
     long waitFS = 0, waitSS = 0;
-    int  kindCount[4] = { 0, 0, 0, 0 };          // 0 = VIP, 1 = COMBO, 2 = remote, 3 = normal
-    long kindWait[4] = { 0, 0, 0, 0 };           // total waiting time of each kind
+    int  kindCount[4] = { 0, 0, 0, 0 };
+    long kindWait[4] = { 0, 0, 0, 0 };
 
     ArrayStack<Car*> temp;
     ArrayStack<Car*>* stacks[2] = { &Finished_cars, &Cancelled_cars };
     Car* c;
     for (int k = 0; k < 2; k++)
     {
-        while (stacks[k]->pop(c))                    // empty the stack, remember every car
+        while (stacks[k]->pop(c))
         {
             sumTW += c->getTW();
             sumTS += c->getTS();
@@ -805,23 +662,22 @@ void Center::computeStatistics(Statistics& s)
             int kind = c->getDistance() > 0 ? 2 : c->isCombo() ? 1 : c->getVIPLevel() > 0 ? 0 : 3;
             kindCount[kind]++;
             kindWait[kind] += c->getTW();
-            if (k == 0 && !c->isCombo())             // finished cars that have a sequence (SS / FS)
+            if (k == 0 && !c->isCombo())
             {
                 if (c->getSeqType() == FS) { nFS++; waitFS += c->getTW(); }
                 else                       { nSS++; waitSS += c->getTW(); }
             }
             temp.push(c);
         }
-        while (temp.pop(c)) stacks[k]->push(c);      // fill it again, same order
+        while (temp.pop(c)) stacks[k]->push(c);
     }
 
     s.avgTW = (double)sumTW / totalCars;
     s.avgTS = (double)sumTS / totalCars;
     s.waitServiceRatio = s.avgTS > 0 ?(s.avgTW / s.avgTS)*100 : 0;
-    s.cancelRate = 100.0 * Cancelled_cars.GetCount() / totalCars;      // 100.0 first: no integer division
+    s.cancelRate = 100.0 * Cancelled_cars.GetCount() / totalCars;
     s.rescheduleRate = 100.0 * nRescheduled / totalCars;
 
-    // utilization = busy bay-timesteps / available bay-timesteps
     s.utilDB = 100.0 * busyDB / ((double)numDB * timestep);
     s.utilMB = 100.0 * busyMB / ((double)numMB * timestep);
     s.utilEB = 100.0 * busyEB / ((double)numEB * timestep);
@@ -837,8 +693,6 @@ void Center::computeStatistics(Statistics& s)
     s.numNormal = kindCount[3];  s.avgTWNormal = kindCount[3] > 0 ? (double)kindWait[3] / kindCount[3] : 0;
 }
 
-// Random mode (no input file): create the random cars, then run the same simulation.
-// Kept so main.cpp (center.simulate(numCars, interactive)) still works.
 void Center::simulate(int numCars, bool interactive)
 {
     generateCars(numCars);

@@ -3,9 +3,9 @@ template < typename T>
 class priNode
 {
 private:
-	T item;		// A data item
-	int pri;	//priority of the item
-	priNode<T>* next; // Pointer to next node
+	T item;
+	int pri;
+	priNode<T>* next;
 public:
 	priNode(const T& r_Item, int PRI)
 	{
@@ -37,6 +37,6 @@ public:
 	{
 		return pri;
 	}
-}; // end Node
+};
 
 

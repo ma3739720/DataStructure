@@ -3,14 +3,12 @@
 #include "priNode.h"
 
 
-//This class impelements the priority queue as a sorted list (Linked List)
-//The item with highest priority is at the front of the queue
 template <typename T>
 class priQueue
 {
-protected:  //in case you need to inherit for the project
+protected:
     priNode<T>* head;
-    int count;      // number of items (for GetCount)
+    int count;
 public:
     priQueue() : head(nullptr), count(0) {}
 
@@ -20,7 +18,6 @@ public:
         while (dequeue(tmp, p));
     }
 
-    //insert the new node in its correct position according to its priority
     void enqueue(const T& data, int priority) {
         priNode<T>* newNode = new priNode<T>(data, priority);
         count++;
@@ -64,13 +61,10 @@ public:
         return head == nullptr;
     }
 
-    // Number of items. O(1)   (allowed project addition)
     int GetCount() const {
         return count;
     }
 
-    // Prints every item from the front, separated by sep. The queue is not changed. O(n)
-    // (allowed project addition)
     void print(std::ostream& out, const char* sep = " ") const {
         bool first = true;
         int pri;

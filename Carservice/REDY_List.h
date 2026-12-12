@@ -19,7 +19,7 @@ public:
         out << getCount() << " REDY: ";
 
         for (Node<Car*>* p = frontPtr; p; p = p->getNext())
-            out << p->getItem() << " ";         // uses operator<<(ostream&, const Car*)
+            out << p->getItem() << " ";
         out << "\n";
     }
 };

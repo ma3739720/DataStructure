@@ -8,11 +8,10 @@ bool OutputWriter::write(const char* fileName, priQueue<Car*>& cars, const Stati
         return false;
     bool bonus = s.hasBonusCars();
 
-    // ---- one line per car, highest finish timestep first ----
     fprintf(f, bonus ? "FT\tCID\tPT\tVT\tTW\tTS\tState\tType\n" : "FT\tCID\tPT\tVT\tTW\tTS\tState\n");
     Car* c;
     int pri;
-    while (cars.dequeue(c, pri))               // the queue serves the highest priority (= FT) first
+    while (cars.dequeue(c, pri))
     {
         fprintf(f, "%d\tC%d\t%d\t%d\t%d\t%d\t%c",
             c->getFT(), c->getID(), c->getPT(), c->getVT(),
@@ -28,7 +27,6 @@ bool OutputWriter::write(const char* fileName, priQueue<Car*>& cars, const Stati
         fprintf(f, "\n");
     }
 
-    // ---- the statistics block ----
     fprintf(f, "\nStatistics\n");
     fprintf(f, "Total Simulation Time = %d | Total Cars = %d\n", s.totalTime, s.totalCars);
     fprintf(f, "Avg Waiting Time (TW) = %.1f timesteps | Avg Service Time (TS) = %.1f timesteps\n", s.avgTW, s.avgTS);
@@ -40,7 +38,6 @@ bool OutputWriter::write(const char* fileName, priQueue<Car*>& cars, const Stati
     fprintf(f, "Strict Sequence (SS) Average WT: %.1f timesteps\n", s.ssAvgWT);
     fprintf(f, "-> %.1f%% latency reduction via FS\n", s.latencyReduction);
 
-    // ---- BONUS statistics ----
     if (bonus)
     {
         fprintf(f, "\nBonus Statistics\n");

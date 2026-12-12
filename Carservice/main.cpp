@@ -1,10 +1,3 @@
-// ============================================================
-//  Car Service Center - Phase 2 (main)
-//
-//  1. ask for the mode (interactive / silent) and the file names   (UI)
-//  2. read the input file into the IDLE list                       (InputReader -> Center)
-//  3. run the simulation                                           (Center::run)
-//  4. compute the statistics and write the output file            (OutputWriter)
 #include <iostream>
 #include <cstdlib>
 #include <ctime>
@@ -34,18 +27,18 @@ int main()
     if (!reader.read(inName, center, error, 256))
     {
         ui.printMessage(error);
-        writer.writeError(outName, error);      // the output file must ALWAYS be created
+        writer.writeError(outName, error);
         return 1;
     }
 
-    srand((unsigned)time(0));                   // the services of the cars are random
+    srand((unsigned)time(0));
 
     if (mode == SILENT_MODE) ui.printSilentStart();
-    center.run(mode == INTERACTIVE_MODE);       // silent mode: nothing is printed while it runs
+    center.run(mode == INTERACTIVE_MODE);
 
     Statistics stats;
     center.computeStatistics(stats);
-    priQueue<Car*> results;                     // every finished / cancelled car, highest FT first
+    priQueue<Car*> results;
     center.collectResults(results);
 
     if (!writer.write(outName, results, stats))

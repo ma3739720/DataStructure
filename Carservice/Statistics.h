@@ -1,34 +1,27 @@
 #pragma once
-// ============================================================
-//  Statistics: the numbers of the "Statistics" block at the end of the output file.
-//
- //Center::computeStatistics() fills it.
-//  Center::computeStatistics() fills every field.
-// ============================================================
 struct Statistics
 {
-    int    totalTime;          // timesteps
-    int    totalCars;          // no cars (finished + cancelled)
+    int    totalTime;
+    int    totalCars;
 
-    double avgTW;              // waiting timestep
-    double avgTS;              // service 
-    double waitServiceRatio;   // avgTW / avgTS x100
+    double avgTW;
+    double avgTS;
+    double waitServiceRatio;
 
-    double utilMB;             // bay utilization per type, in %
+    double utilMB;
     double utilWB;
     double utilEB;
     double utilDB;
 
-    double cancelRate;         // cancelled cars / all cars, in %
-    double rescheduleRate;     // rescheduled cars / all cars, in %
+    double cancelRate;
+    double rescheduleRate;
 
-    double fsAvgWT;            // average waiting time of the finished cars with a flexible sequence
-    double ssAvgWT;            // average waiting time of the finished cars with a strict sequence
-    double latencyReduction;   // how much shorter FS waits than SS, in %
+    double fsAvgWT;
+    double ssAvgWT;
+    double latencyReduction;
 
-    // The bonus block of the output file is written only when the input file has bonus cars.
-    int    numVIP, numCombo, numRemote, numNormal;          // how many cars of each kind
-    double avgTWVIP, avgTWCombo, avgTWRemote, avgTWNormal;  // their average waiting time (TW)
+    int    numVIP, numCombo, numRemote, numNormal;
+    double avgTWVIP, avgTWCombo, avgTWRemote, avgTWNormal;
 
     Statistics()
         : totalTime(0), totalCars(0),

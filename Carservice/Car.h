@@ -2,14 +2,12 @@
 #include <iostream>
 using namespace std;   
 #include "QueueLinked.h"
-#include "Bay.h"           // needed to print the bay a car points to
+#include "Bay.h"
 
-// RMOT and RESC are used only by the bonus (remote cars waiting for / being fetched by a rescue van)
 enum CarStatus { IDLE, ERLY, LATE, REDY, DIAG, WAIT, SERV, CNCL, FNSH, RMOT, RESC };
 enum ServiceType { SVC_MU, SVC_EU, SVC_WU };
-enum SeqType { SS, FS };   // Strict Sequence / Flexible Sequence
+enum SeqType { SS, FS };
 
-// One required service: [Type & Duration]
 struct Service
 {
     ServiceType type;
@@ -21,33 +19,29 @@ class Car
 {
 private:
    
-    int CID;   // car id
-    int PT;    // appointment time
-    int VT;    // arrival time
-    int DD;    // diagnosis duration
+    int CID;
+    int PT;
+    int VT;
+    int DD;
 
-    // set by the diagnosis unit 
-    LinkedQueue<Service*> services;  // required service sequence (owned by the car)
+    LinkedQueue<Service*> services;
     int     serviceCount;
     SeqType seqType;
 
-    //  state 
     CarStatus status;
-    Bay* assignedBay;           // diag bay or service bay the car points to
+    Bay* assignedBay;
 
-    // timing / statistics
-    int TW;                // total waiting time (not in a bay)
-    int TS;                // total service time (inside service bays)
-    int FT;                // finish timestep
-    int CT;                // cancel timestep
-    int bayEntryTime;      // timestep the car entered its current bay
+    int TW;
+    int TS;
+    int FT;
+    int CT;
+    int bayEntryTime;
 
-    // ---- bonus features (all default to "normal car") ----
-    int  vipLevel;         // 0 = normal car, 1..3 = VIP (3 = highest)
-    bool combo;            // true = needs ONE combined MB + EB service (no service list)
-    int  distanceKM;       // > 0 = remote car, this far from the center
-    Bay* assignedBay2;     // second bay of a combo car (the EB), nullptr otherwise
-    bool rescheduled;      // true if the car moved its appointment at least once
+    int  vipLevel;
+    bool combo;
+    int  distanceKM;
+    Bay* assignedBay2;
+    bool rescheduled;
 
 public:
     Car(int id, int pt, int vt, int dd)
@@ -61,13 +55,11 @@ public:
 
     ~Car()
     {
-        // services are owned by the car: delete each exactly once
         Service* s;
         while (services.dequeue(s))
             delete s;
     }
 
-    // ---------------- getters ----------------
     int       getID() const { return CID; }
     int       getPT() const { return PT; }
     int       getVT() const { return VT; }
@@ -75,10 +67,10 @@ public:
     SeqType   getSeqType() const { return seqType; }
     CarStatus getStatus() const { return status; }
     Bay* getAssignedBay() const { return assignedBay; }
-    Bay* getAssignedBay2() const { return assignedBay2; }     // bonus: second bay of a combo car
-    int  getVIPLevel() const { return vipLevel; }              // bonus: 0 = not a VIP
-    bool isCombo() const { return combo; }                     // bonus
-    int  getDistance() const { return distanceKM; }            // bonus: > 0 = remote car
+    Bay* getAssignedBay2() const { return assignedBay2; }
+    int  getVIPLevel() const { return vipLevel; }
+    bool isCombo() const { return combo; }
+    int  getDistance() const { return distanceKM; }
     int       getTW() const { return TW; }
     int       getTS() const { return TS; }
     int       getFT() const { return FT; }
@@ -87,32 +79,29 @@ public:
     int       getServiceCount() const { return serviceCount; }
     bool      hasMoreServices() const { return serviceCount > 0; }
 
-    // ---------------- setters ----------------
-    void setPT(int pt) { PT = pt; }      // early car reschedules
+    void setPT(int pt) { PT = pt; }
     void setRescheduled() { rescheduled = true; }
     bool wasRescheduled() const { return rescheduled; }
     void setVT(int vt) { VT = vt; }
     void setSeqType(SeqType s) { seqType = s; }
     void setStatus(CarStatus s) { status = s; }
-    void setAssignedBay(Bay* b) { assignedBay = b; }   // nullptr when leaving the bay
-    void setAssignedBay2(Bay* b) { assignedBay2 = b; } // bonus: nullptr when leaving the bay
-    void setVIPLevel(int l) { vipLevel = l; }          // bonus
-    void setCombo(bool c) { combo = c; }               // bonus
-    void setDistance(int km) { distanceKM = km; }      // bonus
+    void setAssignedBay(Bay* b) { assignedBay = b; }
+    void setAssignedBay2(Bay* b) { assignedBay2 = b; }
+    void setVIPLevel(int l) { vipLevel = l; }
+    void setCombo(bool c) { combo = c; }
+    void setDistance(int km) { distanceKM = km; }
     void setBayEntryTime(int t) { bayEntryTime = t; }
     void setFinishTime(int t) { FT = t; }
-    void setCancelTime(int t) { CT = t; FT = t; }    // cancelled: FT = CT
+    void setCancelTime(int t) { CT = t; FT = t; }
     void addWaitTime(int t) { TW += t; }
     void addServiceTime(int t) { TS += t; }
 
-    // ---------------- service list ----------------
     void addService(ServiceType type, int duration)
     {
         services.enqueue(new Service(type, duration));
         serviceCount++;
     }
 
-    // SS: look at the front service without removing it
     bool peekNextService(ServiceType& type, int& duration)
     {
         Service* s;
@@ -123,7 +112,6 @@ public:
         return true;
     }
 
-    // SS: remove the front service
     bool takeNextService(ServiceType& type, int& duration)
     {
         Service* s;
@@ -136,7 +124,6 @@ public:
         return true;
     }
 
-    // FS: does the car still need a service of this type? (keeps order)
     bool hasService(ServiceType t)
     {
         bool found = false;
@@ -151,7 +138,6 @@ public:
         return found;
     }
 
-    // FS: remove the first remaining service of this type (others keep their order)
     bool takeService(ServiceType t, int& duration)
     {
         bool found = false;
@@ -173,8 +159,6 @@ public:
         return found;
     }
 
-    // used by WAIT_xx::print(): duration of the first remaining service of this type
-    // (the one takeService() will pick)
     int getNextServiceTimeFor(ServiceType t)
     {
         int dur = 0;
@@ -193,7 +177,6 @@ public:
         return dur;
     }
 
-    // used by WAIT_xx::GetTotalServiceTime()
     int getServiceTimeFor(ServiceType t)
     {
         int sum = 0;
@@ -221,19 +204,14 @@ public:
         return sum;
     }
 
-    // ---------------- printing ----------------
-    // The format depends on where the car is (as in the Program Interface page):
-    //   DIAG / SERV : [CarID, bay]      e.g. [C73, MB9]
-    //   FNSH / CNCL : [CarID, FT]       e.g. [C73, 55]   (FT = CT for a cancelled car)
-    //   otherwise   : [CarID, VT, PT]   e.g. [C43, 90, 82]
     void print(std::ostream& out) const
     {
-        if (status == RMOT)                                  // bonus: waiting for a rescue van
+        if (status == RMOT)
             out << "[C" << CID << ", " << distanceKM << "km]";
         else if ((status == DIAG || status == SERV || status == RESC) && assignedBay)
         {
             out << "[C" << CID << ", " << assignedBay;
-            if (assignedBay2) out << "+" << assignedBay2;    // bonus: combo car uses two bays
+            if (assignedBay2) out << "+" << assignedBay2;
             out << "]";
         }
         else if (status == FNSH || status == CNCL)
@@ -243,7 +221,6 @@ public:
     }
 };
 
-// UI helper: cout << carPtr
 inline std::ostream& operator<<(std::ostream& out, const Car* c)
 {
     c->print(out);
